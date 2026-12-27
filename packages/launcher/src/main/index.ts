@@ -16,7 +16,8 @@ import {
 import { PlayerCloud } from './player-cloud';
 import { packSummarySchema, redactDiagnostics, summarizePack } from './player-state';
 import { downloadLauncherUpgrade, installLauncherUpgrade, installedWindowsRoot, type LauncherUpdateState } from './launcher-updater';
-import { applyIdentity, maintainMenuEntry, refreshIcon, setShortcut, shortcutState, type DesktopIdentity } from './desktop-integration';
+import { applyIdentity, maintainShortcuts, nameProgram, refreshIcon, setShortcut, settleAppImage, shortcuts, type DesktopIdentity } from './desktop-integration';
+import { inGameMode, openSteamKeyboard } from './steam';
 import { confirmNativeUpgrade, downloadNativeUpgrade, installNativeUpgrade } from './native-upgrade';
 
 let mainWindow: BrowserWindow | null = null;
@@ -72,6 +73,8 @@ function identity(title?: string): DesktopIdentity {
   catch { /* The title given at installation is used until the first connection. */ }
   return { instanceId: configuredInstance().id, title: known ?? loadLauncherConfig().branding.title, playerDirectory: playerDirectory() };
 }
+try { nameProgram(identity()); }
+catch (error) { console.warn('Could not name the program', error); }
 function dressWindow(title?: string) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   try { applyIdentity(mainWindow, identity(title)); }
@@ -185,11 +188,15 @@ function createWindow() {
     // macOS keeps its own window buttons. Elsewhere the page draws them.
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 18, y: 16 } } : { frame: false }),
     show: false,
+    fullscreen: inGameMode,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      preload: preloadPath
+      preload: preloadPath,
+      // A Steam Deck shows the same page on a screen of 7 inches.
+      zoomFactor: inGameMode ? 1.15 : 1,
+      additionalArguments: inGameMode ? ['--packpanel-game-mode'] : []
     }
   });
   dressWindow();
@@ -303,11 +310,12 @@ ipcMain.handle('launcher:saveSettings', async (_event: any, settings: unknown) =
   fs.renameSync(temporary, settingsPath);
   return parsed;
 });
-ipcMain.handle('launcher:getShortcut', () => shortcutState(identity()));
-ipcMain.handle('launcher:setShortcut', (_event, value: unknown) => {
-  setShortcut(identity(), z.boolean().parse(value));
-  return shortcutState(identity());
+ipcMain.handle('launcher:getShortcuts', () => shortcuts(identity()));
+ipcMain.handle('launcher:setShortcut', async (_event, kind: unknown, enabled: unknown) => {
+  await setShortcut(identity(), z.enum(['desktop', 'menu', 'steam']).parse(kind), z.boolean().parse(enabled));
+  return shortcuts(identity());
 });
+ipcMain.handle('launcher:openKeyboard', () => openSteamKeyboard());
 ipcMain.handle('launcher:openGameDirectory', async () => {
   const directory = instanceDirectory();
   fs.mkdirSync(directory, { recursive: true });
@@ -511,7 +519,11 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
   try {
     if (process.platform === 'win32') app.setAppUserModelId(`com.packpanel.launcher.${configuredInstance().id}`);
-    maintainMenuEntry(identity());
+    let sequence = 0;
+    try { sequence = Number(JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'launcher-runtime.json'), 'utf8')).sequence) || 0; }
+    catch { /* A sample launcher has no update channel. */ }
+    if (settleAppImage(identity(), sequence)) { app.exit(0); return; }
+    void maintainShortcuts(identity()).catch(error => recordLog(`Shortcuts: ${error.message}`));
   } catch (error) { console.warn('Could not set up the shortcuts', error); }
   createWindow();
 

@@ -1,12 +1,15 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { AuthProfile, EngineProgressEvent, LauncherConfigV2 } from '@packpanel/protocol';
 import type { PackStatus, PackSummary } from '../main/player-state';
+import type { Shortcut } from '../main/desktop-integration';
 import type { LauncherUpdateState } from '../main/launcher-updater';
 
 export interface PackPanelApi {
   platform: string;
-  getShortcut: () => Promise<{ kind: 'desktop' | 'menu' | null; enabled: boolean }>;
-  setShortcut: (enabled: boolean) => Promise<{ kind: 'desktop' | 'menu' | null; enabled: boolean }>;
+  gameMode: boolean;
+  getShortcuts: () => Promise<Shortcut[]>;
+  setShortcut: (kind: Shortcut['kind'], enabled: boolean) => Promise<Shortcut[]>;
+  openKeyboard: () => Promise<void>;
   getWindowState: () => Promise<{ maximized: boolean }>;
   windowControl: (action: 'minimize' | 'maximize' | 'close') => Promise<void>;
   onWindowState: (callback: (state: { maximized: boolean }) => void) => () => void;
@@ -45,8 +48,10 @@ export interface PackPanelApi {
 
 const api: PackPanelApi = {
   platform: process.platform,
-  getShortcut: () => ipcRenderer.invoke('launcher:getShortcut'),
-  setShortcut: enabled => ipcRenderer.invoke('launcher:setShortcut', enabled),
+  gameMode: process.argv.includes('--packpanel-game-mode'),
+  getShortcuts: () => ipcRenderer.invoke('launcher:getShortcuts'),
+  setShortcut: (kind, enabled) => ipcRenderer.invoke('launcher:setShortcut', kind, enabled),
+  openKeyboard: () => ipcRenderer.invoke('launcher:openKeyboard'),
   getWindowState: () => ipcRenderer.invoke('launcher:getWindowState'),
   windowControl: action => ipcRenderer.invoke('launcher:windowControl', action),
   onWindowState: callback => {

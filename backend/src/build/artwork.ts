@@ -178,3 +178,13 @@ export async function dmgBackground(art: PackArt): Promise<Buffer> {
     { input: Buffer.from(overlay) }, { input: mark, left: width - Math.round(markWidth / 2), top: 72 }
   ]).removeAlpha().withMetadata({ density: 144 }).png({ compressionLevel: 9 }).toBuffer();
 }
+
+/** What Steam shows of a game added by hand: cover, banner, hero, logo and icon. */
+export async function steamArt(art: PackArt): Promise<Record<string, Buffer>> {
+  const picture = async (width: number, height: number, mark?: [number, number]) => sharp(await backdrop(art, width, height, mark ? .1 : 0))
+    .composite(mark ? [{ input: await emblem(art, ...mark), gravity: 'centre' }] : []).jpeg({ quality: 88 }).toBuffer();
+  const [cover, banner, hero, logo, icon] = await Promise.all([
+    picture(600, 900, [500, 380]), picture(920, 430, [640, 290]), picture(1920, 620), emblem(art, 900, 420), appIcon(art).then(image => at(image, 256).png().toBuffer())
+  ]);
+  return { 'cover.jpg': cover, 'banner.jpg': banner, 'hero.jpg': hero, 'logo.png': logo, 'icon.png': icon };
+}

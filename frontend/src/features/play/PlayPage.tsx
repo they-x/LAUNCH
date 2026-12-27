@@ -12,10 +12,23 @@ interface PlayerPack {
 }
 type Language = 'fr' | 'en';
 const LOADER: Record<string, string> = { vanilla: '', forge: 'Forge', neoforge: 'NeoForge', fabric: 'Fabric', quilt: 'Quilt' };
-const SYSTEMS: Record<string, string> = { windows: 'Windows', linux: 'Linux', macos: 'Mac Intel', 'macos-arm64': 'Mac Apple Silicon' };
+const SYSTEMS: Record<string, string> = { windows: 'Windows', linux: 'Linux et Steam Deck', macos: 'Mac Intel', 'macos-arm64': 'Mac Apple Silicon' };
 const NATIVE: Record<Language, Record<string, string>> = {
-  fr: { windows: 'Ouvre le fichier, puis lance le jeu depuis le menu Démarrer.', linux: 'Rends le fichier exécutable dans ses propriétés, puis ouvre-le.', macos: 'Ouvre le fichier et glisse l’application dans Applications.' },
-  en: { windows: 'Open the file, then start the game from the Start menu.', linux: 'Make the file executable in its properties, then open it.', macos: 'Open the file and drag the app into Applications.' }
+  fr: { windows: 'Ouvre le fichier et laisse-toi guider. Le jeu arrive sur le Bureau et dans le menu Démarrer.', linux: 'Rends le fichier exécutable dans ses propriétés, puis ouvre-le. Le jeu rejoint le menu des applications.', macos: 'Ouvre le fichier et glisse l’application dans Applications.' },
+  en: { windows: 'Open the file and follow the steps. The game lands on the desktop and in the Start menu.', linux: 'Make the file executable in its properties, then open it. The game joins the applications menu.', macos: 'Open the file and drag the app into Applications.' }
+};
+// Rien n'est signé avec un certificat payant : Windows et macOS préviennent à la première ouverture.
+const HELP: Record<Language, Record<string, [string, string][]>> = {
+  fr: {
+    windows: [['Windows affiche « Windows a protégé votre ordinateur » ?', 'Le système ne connaît pas encore ce fichier. Clique sur « Informations complémentaires », puis « Exécuter quand même ».']],
+    macos: [['macOS refuse d’ouvrir l’application ?', 'Ouvre Réglages Système, puis Confidentialité et sécurité. En bas de la page, clique sur « Ouvrir quand même ».']],
+    linux: [['Sur Steam Deck', 'Passe en mode Bureau, télécharge le fichier, rends-le exécutable et ouvre-le une fois. Le jeu s’ajoute à Steam avec ses images. Retourne ensuite en mode Jeu : il est dans ta bibliothèque, onglet Hors Steam. Si les images manquent, redémarre Steam.'], ['Avec Steam sur un autre Linux', 'Ouvre les réglages du launcher et active « Dans Steam ».']]
+  },
+  en: {
+    windows: [['Windows says “Windows protected your PC”?', 'The system does not know this file yet. Click “More info”, then “Run anyway”.']],
+    macos: [['macOS refuses to open the app?', 'Open System Settings, then Privacy & Security. At the bottom of the page, click “Open Anyway”.']],
+    linux: [['On a Steam Deck', 'Switch to Desktop Mode, download the file, make it executable and open it once. The game joins Steam with its pictures. Go back to Gaming Mode: it is in your library, under Non-Steam. Restart Steam if the pictures are missing.'], ['With Steam on another Linux', 'Open the launcher settings and turn on “In Steam”.']]
+  }
 };
 const ZIP: Record<string, string> = { windows: 'windows/electron.exe', linux: 'linux/run-launcher.sh', macos: 'macos/Electron.app' };
 
@@ -66,6 +79,7 @@ export function PlayPage() {
       ) : <>
         <section className="pt-10 pb-12 max-md:pt-4">
           <p className="mono-label text-[12px] text-muted">{[pack.release.minecraftVersion && `Minecraft ${pack.release.minecraftVersion}`, LOADER[pack.release.loader?.toLowerCase() ?? ''] ?? pack.release.loader].filter(Boolean).join(' · ')}</p>
+          <img src={`/play-api/${encodeURIComponent(slug)}/icon`} alt="" width={96} height={96} className="mt-6 size-24" onError={event => { event.currentTarget.hidden = true; }} />
           <h1 className="mt-4 font-display text-[clamp(36px,7vw,72px)] leading-[1.02] break-words">{pack.name}</h1>
           {pack.description && <p className="mt-6 max-w-[62ch] text-[17px] break-words whitespace-pre-wrap text-muted">{pack.description}</p>}
         </section>
@@ -73,11 +87,14 @@ export function PlayPage() {
           <ul className="grid gap-4 md:grid-cols-2">
             {downloads.map(item => (
               <li key={item.platform} className="glass flex flex-col rounded-[10px] p-6 max-md:p-5">
-                <h2 className="font-display text-[23px]">{SYSTEMS[item.platform] ?? text('Tous les systèmes', 'All systems')}</h2>
+                <h2 className="font-display text-[23px]">{(language === 'en' && item.platform === 'linux' ? 'Linux and Steam Deck' : SYSTEMS[item.platform]) ?? text('Tous les systèmes', 'All systems')}</h2>
                 <p className="mt-2 mb-6 text-[14px] text-muted">
                   {item.format === 'native' ? NATIVE[language][item.platform.startsWith('macos') ? 'macos' : item.platform] : item.format === 'installer' ? NATIVE[language].windows : `${text('Décompresse tout le ZIP, puis ouvre', 'Extract the whole ZIP, then open')} ${ZIP[item.platform] ?? 'README.txt'}.`}
                 </p>
                 <a href={item.url} className={`mt-auto flex h-12 items-center justify-center gap-2.5 rounded-[8px] font-bold ${main === item.platform ? 'bg-accent text-accent-ink hover:brightness-105' : 'border border-line-strong hover:bg-glass'}`}><Download size={18} />{text('Télécharger', 'Download')} <span className="font-normal opacity-80">{size(item.bytes)}</span></a>
+                {item.format !== 'zip' && HELP[language][item.platform.startsWith('macos') ? 'macos' : item.platform]?.map(([title, help]) => (
+                  <details key={title} className="mt-3 text-[13px] text-muted"><summary className="cursor-pointer font-semibold hover:text-text">{title}</summary><p className="mt-1.5">{help}</p></details>
+                ))}
                 {item.sha256 && <Checksum value={item.sha256} label={text('Copier l’empreinte SHA-256', 'Copy the SHA-256 checksum')} done={text('Empreinte copiée', 'Checksum copied')} />}
               </li>
             ))}

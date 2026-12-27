@@ -12,7 +12,7 @@ chmod 700 "$DATA_DIR/backups"
 PACKPANEL_BUILD_REVISION=$(
   {
     find packages/launcher/src packages/engine/src packages/protocol/src -type f -print0
-    printf '%s\0' package-lock.json packages/launcher/package.json packages/engine/package.json packages/protocol/package.json backend/src/build/desktop-package.ts scripts/copy-launcher-renderer.cjs
+    printf '%s\0' package-lock.json packages/launcher/package.json packages/engine/package.json packages/protocol/package.json backend/src/build/desktop-package.ts backend/src/build/artwork.ts backend/src/build/windows-installer.ts scripts/copy-launcher-renderer.cjs
   } | LC_ALL=C sort -z | xargs -0 sha1sum | sha1sum | cut -d ' ' -f 1
 )
 export PACKPANEL_BUILD_REVISION

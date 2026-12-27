@@ -1,6 +1,8 @@
 import { app, BrowserWindow, nativeImage, shell } from 'electron';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { addToSteam, isSteamOs, outsideEnvironment, removeFromSteam, steamState } from './steam';
 import { installedWindowsRoot } from './launcher-updater';
 
 /** What the system shows of this launcher: its icon, its name in the taskbar and its shortcuts. */
@@ -46,6 +48,14 @@ function windowsIcon(identity: DesktopIdentity) {
   return file;
 }
 
+/** Linux finds the menu entry of a window, and so its icon, from the name of the program. */
+export function nameProgram(identity: DesktopIdentity) {
+  if (process.platform !== 'linux') return;
+  // The data folder is named after the program too: it must not move.
+  app.setPath('userData', app.getPath('userData'));
+  app.setName(desktopId(identity));
+}
+
 export function applyIdentity(window: BrowserWindow, identity: DesktopIdentity) {
   const icon = launcherIcon(identity);
   if (process.platform === 'win32') {
@@ -55,7 +65,10 @@ export function applyIdentity(window: BrowserWindow, identity: DesktopIdentity) 
       appId: `com.packpanel.launcher.${identity.instanceId}`, appIconPath: windowsIcon(identity), appIconIndex: 0,
       relaunchCommand: `"${windowsTarget(identity)}"`, relaunchDisplayName: identity.title
     });
-  } else if (process.platform === 'linux' && icon) window.setIcon(icon);
+  } else if (process.platform === 'linux' && icon) {
+    // X11 drops icons that are too large.
+    window.setIcon(icon.resize({ width: 256, height: 256, quality: 'best' }));
+  }
 }
 
 /** Older installations have no icon of their own: they take the one the panel draws for the pack. */
@@ -85,41 +98,92 @@ function windowsShortcuts(identity: DesktopIdentity) {
 const linuxEntry = (identity: DesktopIdentity) =>
   path.join(process.env.XDG_DATA_HOME || path.join(app.getPath('home'), '.local', 'share'), 'applications', `${desktopId(identity)}.desktop`);
 
-/** `kind` tells the settings page what to offer. Nothing on macOS: the application sits in Applications. */
-export function shortcutState(identity: DesktopIdentity): { kind: 'desktop' | 'menu' | null; enabled: boolean } {
-  if (process.platform === 'win32') return { kind: 'desktop', enabled: windowsShortcuts(identity).length > 0 };
-  if (process.platform === 'linux' && process.env.APPIMAGE) return { kind: 'menu', enabled: fs.existsSync(linuxEntry(identity)) };
-  return { kind: null, enabled: false };
+type ShortcutKind = 'desktop' | 'menu' | 'steam';
+export interface Shortcut { kind: ShortcutKind; enabled: boolean }
+
+/** What the settings page can offer here. Nothing on macOS: the application sits in Applications. */
+export function shortcuts(identity: DesktopIdentity): Shortcut[] {
+  if (process.platform === 'win32') return [{ kind: 'desktop', enabled: windowsShortcuts(identity).length > 0 }];
+  if (process.platform !== 'linux' || !process.env.APPIMAGE) return [];
+  const steam = steamState(process.env.APPIMAGE);
+  return [...steam.available ? [{ kind: 'steam' as const, enabled: steam.enabled }] : [], { kind: 'menu', enabled: fs.existsSync(linuxEntry(identity)) }];
 }
 
-export function setShortcut(identity: DesktopIdentity, enabled: boolean) {
-  const { kind } = shortcutState(identity);
-  if (kind === 'desktop') {
-    if (!enabled) { for (const file of windowsShortcuts(identity)) fs.unlinkSync(file); return; }
-    const target = windowsTarget(identity);
-    const saved = shell.writeShortcutLink(path.join(app.getPath('desktop'), `${fileTitle(identity.title)}.lnk`), 'create', {
-      target, cwd: path.dirname(target), description: identity.title, icon: windowsIcon(identity), iconIndex: 0,
-      appUserModelId: `com.packpanel.launcher.${identity.instanceId}`
-    });
-    if (!saved) throw new Error('Impossible de créer le raccourci.');
-  } else if (kind === 'menu') {
-    const entry = linuxEntry(identity);
-    if (!enabled) { fs.rmSync(entry, { force: true }); return; }
-    const icon = path.join(identity.playerDirectory, 'menu-icon.png');
-    fs.mkdirSync(path.dirname(entry), { recursive: true });
-    fs.mkdirSync(identity.playerDirectory, { recursive: true });
-    const image = launcherIcon(identity);
-    if (image) fs.writeFileSync(icon, image.toPNG());
-    const command = process.env.APPIMAGE!.replace(/(["\\`$])/g, '\\$1').replace(/%/g, '%%');
-    fs.writeFileSync(entry, `[Desktop Entry]\nType=Application\nName=${fileTitle(identity.title)}\nExec="${command}"\nIcon=${icon}\nStartupWMClass=${desktopId(identity)}\nCategories=Game;\n`, { mode: 0o755 });
+function windowsShortcut(identity: DesktopIdentity, enabled: boolean) {
+  if (!enabled) { for (const file of windowsShortcuts(identity)) fs.unlinkSync(file); return; }
+  const target = windowsTarget(identity);
+  const saved = shell.writeShortcutLink(path.join(app.getPath('desktop'), `${fileTitle(identity.title)}.lnk`), 'create', {
+    target, cwd: path.dirname(target), description: identity.title, icon: windowsIcon(identity), iconIndex: 0,
+    appUserModelId: `com.packpanel.launcher.${identity.instanceId}`
+  });
+  if (!saved) throw new Error('PACKPANEL_SHORTCUT');
+}
+
+function writeMenuEntry(identity: DesktopIdentity, entry: string) {
+  const icon = path.join(identity.playerDirectory, 'menu-icon.png');
+  fs.mkdirSync(path.dirname(entry), { recursive: true });
+  fs.mkdirSync(identity.playerDirectory, { recursive: true });
+  const image = launcherIcon(identity);
+  if (image) fs.writeFileSync(icon, image.toPNG());
+  const command = process.env.APPIMAGE!.replace(/(["\\`$])/g, '\\$1').replace(/%/g, '%%');
+  fs.writeFileSync(entry, `[Desktop Entry]\nType=Application\nName=${fileTitle(identity.title)}\nExec="${command}"\nIcon=${icon}\nStartupWMClass=${desktopId(identity)}\nCategories=Game;\n`, { mode: 0o755 });
+  return icon;
+}
+
+export async function setShortcut(identity: DesktopIdentity, kind: ShortcutKind, enabled: boolean) {
+  if (!shortcuts(identity).some(item => item.kind === kind)) throw new Error('PACKPANEL_SHORTCUT');
+  if (kind === 'desktop') windowsShortcut(identity, enabled);
+  else if (kind === 'menu') {
+    if (enabled) writeMenuEntry(identity, linuxEntry(identity));
+    else fs.rmSync(linuxEntry(identity), { force: true });
+  } else if (enabled) {
+    // Steam takes the name, the command and the icon from a menu entry. This one is ours, hidden from the menu.
+    const desktopEntry = path.join(identity.playerDirectory, 'steam.desktop');
+    const icon = writeMenuEntry(identity, desktopEntry);
+    await addToSteam({ name: fileTitle(identity.title), file: process.env.APPIMAGE!, icon, desktopEntry });
+  } else removeFromSteam(process.env.APPIMAGE!);
+}
+
+/**
+ * Linux only. The menu entry is made once, then follows the file. On a Steam Deck the game also joins Steam,
+ * since that is where games are opened. Removing either one is remembered.
+ */
+export async function maintainShortcuts(identity: DesktopIdentity) {
+  for (const { kind, enabled } of shortcuts(identity)) {
+    if (kind === 'desktop' || (kind === 'steam' && !isSteamOs())) continue;
+    const marker = path.join(identity.playerDirectory, `${kind}-entry`);
+    if (fs.existsSync(marker) && (!enabled || kind === 'steam')) continue;
+    await setShortcut(identity, kind, true);
+    fs.writeFileSync(marker, '');
   }
 }
 
-/** Linux only: the menu entry is made once, then follows the file if it moves. Removing it is remembered. */
-export function maintainMenuEntry(identity: DesktopIdentity) {
-  if (shortcutState(identity).kind !== 'menu') return;
-  const marker = path.join(identity.playerDirectory, 'menu-entry');
-  if (fs.existsSync(marker) && !fs.existsSync(linuxEntry(identity))) return;
-  setShortcut(identity, true);
-  fs.writeFileSync(marker, '');
+/**
+ * Linux only. A launcher opened from the downloads folder moves to ~/Applications, so cleaning that folder
+ * never breaks the shortcuts. Returns true when the installed copy takes over.
+ */
+export function settleAppImage(identity: DesktopIdentity, sequence: number): boolean {
+  const file = process.env.APPIMAGE;
+  if (process.platform !== 'linux' || !file || app.commandLine.hasSwitch('packpanel-native-health')) return false;
+  const record = path.join(identity.playerDirectory, 'installed-app.json');
+  let installed: { path?: string; sequence?: number } = {};
+  try { installed = JSON.parse(fs.readFileSync(record, 'utf8')); }
+  catch { /* First start. */ }
+  fs.mkdirSync(identity.playerDirectory, { recursive: true, mode: 0o700 });
+  const remember = (target: string, number: number) => fs.writeFileSync(record, JSON.stringify({ path: target, sequence: number }));
+  const downloads = app.getPath('downloads');
+  if (!fs.existsSync(downloads) || path.dirname(fs.realpathSync(file)) !== fs.realpathSync(downloads)) { remember(file, sequence); return false; }
+
+  const known = installed.path && fs.existsSync(installed.path) ? installed.path : undefined;
+  const target = known ?? path.join(app.getPath('home'), 'Applications', `${fileTitle(identity.title)}.AppImage`);
+  // An older download never replaces a launcher that has updated itself.
+  if (!known || sequence >= (installed.sequence ?? 0)) {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(file, target + '.part');
+    fs.chmodSync(target + '.part', 0o755);
+    fs.renameSync(target + '.part', target);
+    remember(target, sequence);
+  }
+  spawn(target, process.argv.slice(1).filter(value => value.startsWith('--user-data-dir=')), { detached: true, stdio: 'ignore', env: outsideEnvironment() }).unref();
+  return true;
 }

@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { text } from 'node:stream/consumers';
 import sharp from 'sharp';
 import { openPromise } from 'yauzl';
-import { appIcon, dmgBackground, PackArt, toIcns } from './artwork';
+import { appIcon, dmgBackground, PackArt, steamArt, toIcns } from './artwork';
 import { finderLayout } from './dmg-layout';
 import { buildWindowsInstaller } from './windows-installer';
 
@@ -62,6 +62,9 @@ async function buildAppImage(work: string, root: string, output: string, pack: P
   await fs.promises.writeFile(path.join(root, 'packpanel.desktop'),
     `[Desktop Entry]\nName=${fileTitle(pack.title)}\nType=Application\nExec=AppRun\nIcon=packpanel\nStartupWMClass=packpanel-${pack.id}\nCategories=Game;\n`);
   await fs.promises.writeFile(path.join(root, 'packpanel.png'), await sharp(await appIcon(art)).resize(512).png({ compressionLevel: 9 }).toBuffer());
+  const steam = path.join(root, 'resources', 'app', 'steam');
+  await fs.promises.mkdir(steam);
+  for (const [name, image] of Object.entries(await steamArt(art))) await fs.promises.writeFile(path.join(steam, name), image);
   await fs.promises.symlink('packpanel.png', path.join(root, '.DirIcon'));
   const squashfs = path.join(work, 'payload.squashfs');
   await run('mksquashfs', [root, squashfs, '-noappend', '-all-root', '-comp', 'gzip', '-processors', '2', '-quiet'], { timeout: 300_000 });

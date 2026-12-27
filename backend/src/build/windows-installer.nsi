@@ -121,6 +121,8 @@ Var H
 !macro DarkButton handle
   System::Call 'uxtheme::#133(p ${handle}, i 1)'
   System::Call 'uxtheme::SetWindowTheme(p ${handle}, w "DarkMode_Explorer", p 0)'
+  ; The corners take the colour of the window.
+  SetCtlColors ${handle} "${TEXT}" "${BACK}"
   SendMessage ${handle} ${WM_SETFONT} $TextFont 1
 !macroend
 !macro Label y h text color font
@@ -174,11 +176,7 @@ Function ${un}GuiInit
   System::Call 'user32::SetWindowPos(p $HWNDPARENT, p 0, i r2, i r3, i r6, i r7, i 0x14)'
 
   ; The standard frame is hidden, only the page and the buttons stay.
-  !insertmacro HideItem 1028
-  !insertmacro HideItem 1256
-  !insertmacro HideItem 1035
-  !insertmacro HideItem 1045
-  !insertmacro HideItem 3
+  !insertmacro KeepItems $HWNDPARENT "$1 == 1" "$1 == 2" "$1 == 1018"
   GetDlgItem $0 $HWNDPARENT 1018
   !insertmacro Move $0 260 0 420 346
   GetDlgItem $0 $HWNDPARENT 1
@@ -209,9 +207,7 @@ FunctionEnd
 Function ${un}WorkShow
   FindWindow $Page "#32770" "" $HWNDPARENT
   SetCtlColors $Page "${TEXT}" "${BACK}"
-  !insertmacro HidePageItem 1027
-  !insertmacro HidePageItem 1016
-  !insertmacro HidePageItem 1006
+  !insertmacro KeepItems $Page "$1 == 1004" "$1 == 1004" "$1 == 1004"
   !insertmacro WorkLabel 112 40 "$(${un}WorkTitle)" "${TEXT}" $TitleFont
   !insertmacro WorkLabel 158 26 "$(${un}WorkText)" "${SOFT}" $TextFont
   GetDlgItem $0 $Page 1004
@@ -235,13 +231,19 @@ Function ${un}WorkShow
 FunctionEnd
 !macroend
 
-!macro HideItem id
-  GetDlgItem $0 $HWNDPARENT ${id}
-  ShowWindow $0 ${SW_HIDE}
-!macroend
-!macro HidePageItem id
-  GetDlgItem $0 $Page ${id}
-  ShowWindow $0 ${SW_HIDE}
+; Hides every other control. They also lose their size, since NSIS shows « Back » again on each page.
+!macro KeepItems parent first second third
+  System::Call 'user32::GetWindow(p ${parent}, i 5) p .r0'
+  ${DoWhile} $0 <> 0
+    System::Call 'user32::GetDlgCtrlID(p r0) i .r1'
+    ${If} ${first}
+    ${OrIf} ${second}
+    ${OrIf} ${third}
+    ${Else}
+      System::Call 'user32::SetWindowPos(p r0, p 0, i 0, i 0, i 0, i 0, i 0x94)'
+    ${EndIf}
+    System::Call 'user32::GetWindow(p r0, i 2) p .r0'
+  ${Loop}
 !macroend
 !macro WorkLabel y h text color font
   !insertmacro Rect 36 ${y} 350 ${h}
@@ -286,10 +288,23 @@ UninstPage custom un.Removed "" " "
 
 Function Welcome
   !insertmacro OpenPage
-  !insertmacro Label 48 76 "${PACK_TITLE}" "${TEXT}" $TitleFont
+  ; A short title sits closer to the text below it.
+  System::Call 'user32::GetDC(p 0) p .r1'
+  System::Call 'gdi32::SelectObject(p r1, p $TitleFont) p .r2'
+  !insertmacro Rect 0 0 350 50
+  System::Call '*(i 0, i 0, i $W, i 0) p .r3'
+  System::Call 'user32::DrawText(p r1, t "${PACK_TITLE}", i -1, p r3, i 0xC10) i .r4'
+  System::Free $3
+  System::Call 'gdi32::SelectObject(p r1, p r2)'
+  System::Call 'user32::ReleaseDC(p 0, p r1)'
+  ${If} $4 > $H
+    !insertmacro Label 48 76 "${PACK_TITLE}" "${TEXT}" $TitleFont
+  ${Else}
+    !insertmacro Label 84 40 "${PACK_TITLE}" "${TEXT}" $TitleFont
+  ${EndIf}
   !insertmacro Label 134 66 "$(WelcomeText)" "${SOFT}" $TextFont
   ; The system draws the label of a checkbox in black: only its box shows, the text beside it is clickable.
-  !insertmacro Rect 36 226 18 20
+  !insertmacro Rect 36 226 15 20
   ${NSD_CreateCheckbox} $X $Y $W $H "$(DesktopChoice)"
   Pop $DesktopBox
   SetCtlColors $DesktopBox "${TEXT}" "${BACK}"
@@ -539,6 +554,8 @@ FunctionEnd
 
 Section "Uninstall"
   SetDetailsPrint none
+  ; AutoCloseWindow only covers the installer. Without this the last page never opens.
+  SetAutoClose true
   Push "$INSTDIR\app\PackPanel.exe"
   Call un.WaitClosed
   Pop $0

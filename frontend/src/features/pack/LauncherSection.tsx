@@ -42,7 +42,7 @@ function Enabled({ pack, state, call }: { pack: Pack; state: LauncherState; call
           {state.playUrl && <CopyLine label="Lien à envoyer" value={state.playUrl} />}
         </Panel>
         <Installers pack={pack} state={state} call={call} />
-        <Panel title="Apparence" text="Les launchers déjà installés prennent ces changements au prochain démarrage. L’icône de l’application change avec le prochain installeur.">
+        <Panel title="Apparence" text="Les launchers déjà installés prennent ces changements au prochain démarrage. La fenêtre d’installation, elle, change avec le prochain installeur.">
           <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
             <div className="grid content-start gap-5">
               <Field label="Nom du launcher"><input className="field" maxLength={128} disabled={!write} value={value.title} onChange={event => set({ title: event.target.value })} /></Field>
@@ -60,7 +60,8 @@ function Enabled({ pack, state, call }: { pack: Pack; state: LauncherState; call
               </div>
               <Media kind="logo" label="Logo" url={state.launcher?.logo} write={write} call={call} />
               <Media kind="background" label="Image de fond" url={state.launcher?.background} write={write} call={call} />
-              <Media kind="icon" label="Icône de l’application" url={state.launcher?.icon} write={write} call={call} />
+              <Media kind="icon" label="Icône de l’application" url={state.launcher?.icon} write={write} call={call} hint={state.launcher?.logo ? 'Dessinée à partir du logo' : 'Dessinée à la couleur du pack'}
+                preview={`/api/packs/${pack.id}/launcher/app-icon?${new URLSearchParams({ from: [state.launcher?.icon, state.launcher?.logo, state.launcher?.background, state.launcher?.accentColor].join() })}`} />
             </div>
           </div>
         </Panel>
@@ -77,7 +78,7 @@ function Enabled({ pack, state, call }: { pack: Pack; state: LauncherState; call
   );
 }
 
-function Media({ kind, label, url, write, call }: { kind: string; label: string; url?: string | null; write: boolean; call: Call }) {
+function Media({ kind, label, url, write, call, preview = url, hint = 'Image par défaut' }: { kind: string; label: string; url?: string | null; write: boolean; call: Call; preview?: string | null; hint?: string }) {
   const choose = async () => {
     const { files: [picked] } = await pickFiles({ accept: 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml', single: true });
     if (!picked) return;
@@ -86,8 +87,8 @@ function Media({ kind, label, url, write, call }: { kind: string; label: string;
   };
   return (
     <div className="flex items-center gap-3">
-      <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[8px] border border-line bg-sunk">{url ? <img src={url} alt="" className="size-full object-contain" /> : <ImagePlus size={18} className="text-faint" />}</span>
-      <span className="min-w-0 flex-1 text-[14px]"><b className="block">{label}</b><span className="text-[13px] text-muted">{url ? 'Image choisie' : 'Image par défaut'}</span></span>
+      <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[8px] border border-line bg-sunk">{preview ? <img src={preview} alt="" className="size-full object-contain" /> : <ImagePlus size={18} className="text-faint" />}</span>
+      <span className="min-w-0 flex-1 text-[14px]"><b className="block">{label}</b><span className="text-[13px] text-muted">{url ? 'Image choisie' : hint}</span></span>
       {write && <>
         <IconButton label={`${url ? 'Changer' : 'Choisir'} : ${label.toLowerCase()}`} size={38} onClick={() => void choose().catch(failed)}><ImagePlus size={17} /></IconButton>
         {url && <IconButton label={`Retirer : ${label.toLowerCase()}`} size={38} onClick={() => void call('DELETE', `/media/${kind}`).catch(failed)}><Trash2 size={16} /></IconButton>}

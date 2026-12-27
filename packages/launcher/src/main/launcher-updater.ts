@@ -96,6 +96,9 @@ export async function installLauncherUpgrade(root: string, instanceId: string, u
         !fs.existsSync(path.join(nextApp, 'PackPanel.exe'))) throw new Error('Launcher update metadata mismatch');
     await fs.promises.writeFile(path.join(configFolder, 'launcher-runtime.json'), JSON.stringify({ ...next, feed: update.installed.feed }));
     await fs.promises.copyFile(path.join(root, 'app', 'resources', 'app', 'launcher-config.json'), path.join(configFolder, 'launcher-config.json'), fs.constants.COPYFILE_EXCL);
+    // The update is the same for every pack: the icon of this one is carried over.
+    const icon = path.join(root, 'app', 'resources', 'app', 'launcher-icon.png');
+    if (fs.existsSync(icon)) await fs.promises.copyFile(icon, path.join(configFolder, 'launcher-icon.png'));
     await startWindowsUpgrade({ root, work, instanceId, token: randomUUID(), sequence: next.sequence, userData });
   } catch (error) {
     await fs.promises.rm(work, { recursive: true, force: true }).catch(() => {});

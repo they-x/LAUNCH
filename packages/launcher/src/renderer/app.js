@@ -2,7 +2,7 @@ const api = window.packpanel;
 const el = id => document.getElementById(id);
 const translations = {
   fr: {
-    serverTitle: 'Serveur', shortcutDesktop: 'Raccourci sur le Bureau', shortcutDesktopHint: 'Ouvre le launcher depuis le Bureau.', shortcutMenu: 'Dans le menu des applications', shortcutMenuHint: 'Range le launcher avec tes autres applications.', shortcutError: 'Le raccourci n’a pas pu être modifié.',
+    serverTitle: 'Serveur', shortcutDesktop: 'Raccourci sur le Bureau', shortcutDesktopHint: 'Ouvre le launcher depuis le Bureau.', shortcutSteam: 'Dans Steam', shortcutSteamHint: 'Avec sa jaquette, son logo et son icône. Si les images manquent, redémarre Steam.', steamOpen: 'Ferme Steam pour retirer le jeu, ou retire-le depuis Steam.', steamFailed: 'Steam n’a pas ajouté le jeu. Ferme Steam, puis réessaie.', shortcutMenu: 'Dans le menu des applications', shortcutMenuHint: 'Range le launcher avec tes autres applications.', shortcutError: 'Le raccourci n’a pas pu être modifié.',
     minimize: 'Réduire', maximize: 'Agrandir', restore: 'Restaurer', close: 'Fermer', play: 'Jouer', settings: 'Réglages', website: 'Site',
     
     nickname: 'Ton pseudo', nicknamePlaceholder: 'Pseudo Minecraft',
@@ -41,7 +41,7 @@ const translations = {
     genericError: 'Une erreur est survenue. Consulte le journal dans les réglages.', manifestError: 'Impossible de charger la version publiée. Vérifie ton connexion ou contacte la personne qui gère le pack.', missingInstance: 'Aucune instance configurée.', device: 'Ouvre {url} et saisis le code {code}.'
   },
   en: {
-    serverTitle: 'Server', shortcutDesktop: 'Desktop shortcut', shortcutDesktopHint: 'Opens the launcher from your desktop.', shortcutMenu: 'In the applications menu', shortcutMenuHint: 'Lists the launcher with your other applications.', shortcutError: 'The shortcut could not be changed.',
+    serverTitle: 'Server', shortcutDesktop: 'Desktop shortcut', shortcutDesktopHint: 'Opens the launcher from your desktop.', shortcutSteam: 'In Steam', shortcutSteamHint: 'With its cover, logo and icon. Restart Steam if the pictures are missing.', steamOpen: 'Close Steam to remove the game, or remove it from Steam.', steamFailed: 'Steam did not add the game. Close Steam, then try again.', shortcutMenu: 'In the applications menu', shortcutMenuHint: 'Lists the launcher with your other applications.', shortcutError: 'The shortcut could not be changed.',
     minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close', play: 'Play', settings: 'Settings', website: 'Website',
     
     nickname: 'Your nickname', nicknamePlaceholder: 'Minecraft nickname',
@@ -223,7 +223,7 @@ function setLanguage(value) {
   if (saved) el('settings-status').textContent = t('saved');
   el('log-copy-status').textContent = logCopyStatus ? t(logCopyStatus) : '';
   if (progressEvent && busy) renderProgress(progressEvent); else status(statusKey, statusVariables, statusError);
-  updateMemory(); updateButtons(); renderShortcut();
+  updateMemory(); updateButtons(); renderShortcuts();
 }
 el('language-fr').onclick = () => setLanguage('fr'); el('language-en').onclick = () => setLanguage('en');
 for (const name of ['minimize', 'maximize', 'close']) el('window-' + name).onclick = () => action(() => api.windowControl(name));
@@ -257,7 +257,7 @@ function tab(showSettings) {
   el('home-tab').setAttribute('aria-pressed', String(!showSettings)); el('settings-tab').setAttribute('aria-pressed', String(showSettings));
 }
 el('home-tab').onclick = () => tab(false);
-el('settings-tab').onclick = () => { tab(true); void refreshCloud(); void refreshShortcut().catch(error => log(error.message)); };
+el('settings-tab').onclick = () => { tab(true); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
 function renderCloud() {
   el('share-game-logs').hidden = !cloudSettings?.available;
   if (cloudSettings) el('share-logs').checked = cloudSettings.shareLogs;
@@ -317,21 +317,37 @@ api.onCloudIssue(() => { backupWarning = true; renderCloud(); });
 el('ram').oninput = updateMemory;
 el('ram-range').oninput = () => { el('ram').value = el('ram-range').value; updateMemory(); };
 el('settings-form').onsubmit = event => { event.preventDefault(); action(async () => { await api.saveSettings(values()); saved = true; el('settings-status').textContent = t('saved'); }); };
-let shortcut = { kind: null, enabled: false };
-function renderShortcut() {
-  el('shortcut-card').hidden = !shortcut.kind;
-  if (!shortcut.kind) return;
-  const name = shortcut.kind === 'desktop' ? 'shortcutDesktop' : 'shortcutMenu';
-  el('shortcut-title').textContent = t(name);
-  el('shortcut-hint').textContent = t(name + 'Hint');
-  el('shortcut').checked = shortcut.enabled;
+let shortcuts = [];
+let shortcutBusy = '';
+const SHORTCUT_TEXT = { desktop: 'shortcutDesktop', menu: 'shortcutMenu', steam: 'shortcutSteam' };
+function renderShortcuts() {
+  el('shortcuts').replaceChildren(...shortcuts.map(({ kind, enabled }) => {
+    const card = document.createElement('label');
+    card.className = 'setting-card switch-row';
+    const text = document.createElement('span');
+    const title = document.createElement('strong'); title.textContent = t(SHORTCUT_TEXT[kind]);
+    const hint = document.createElement('small'); hint.textContent = t(SHORTCUT_TEXT[kind] + 'Hint');
+    const choice = document.createElement('input');
+    choice.type = 'checkbox'; choice.setAttribute('role', 'switch'); choice.checked = enabled; choice.disabled = shortcutBusy === kind; choice.dataset.kind = kind;
+    text.append(title, hint);
+    choice.onchange = async () => {
+      const wanted = choice.checked;
+      choice.disabled = true; shortcutBusy = kind;
+      let failure = '';
+      try { shortcuts = await api.setShortcut(kind, wanted); }
+      catch (error) { log(error.message); failure = /STEAM_OPEN/.test(error.message) ? 'steamOpen' : /STEAM/.test(error.message) ? 'steamFailed' : 'shortcutError'; }
+      shortcutBusy = '';
+      renderShortcuts();
+      if (failure) {
+        const message = document.createElement('small'); message.className = 'error'; message.setAttribute('role', 'alert'); message.textContent = t(failure);
+        el('shortcuts').querySelector(`[data-kind=${kind}]`).previousElementSibling.append(message);
+      }
+    };
+    card.append(text, choice);
+    return card;
+  }));
 }
-async function refreshShortcut() { shortcut = await api.getShortcut(); renderShortcut(); }
-el('shortcut').onchange = async event => {
-  try { shortcut = await api.setShortcut(event.currentTarget.checked); }
-  catch (error) { log(error.message); status('shortcutError', {}, true); }
-  renderShortcut();
-};
+async function refreshShortcuts() { shortcuts = await api.getShortcuts(); renderShortcuts(); }
 el('open-folder').onclick = () => action(() => api.openGameDirectory());
 el('troubleshoot').onclick = () => {
   tab(true);
@@ -407,6 +423,7 @@ api.onPackReady(pack => { packStatus = { installed: pack, latest: pack }; render
 api.onLog(log);
 api.onCrash(crash => { endWork(); status('crash', { code: crash.exitCode }, true); });
 document.body.dataset.platform = api.platform;
+document.body.dataset.gameMode = String(api.gameMode);
 setLanguage(language);
 action(async () => {
   config = await api.getConfig(); settings = await api.getSettings();
@@ -435,3 +452,56 @@ action(async () => {
   void refreshPack(true);
   void api.checkProgramUpdate().then(setProgramUpdate).catch(() => setProgramUpdate({ state: 'failed' }));
 });
+
+/* Gamepad, for the Steam Deck: stick or cross to move, A to press, B to go back, L1 and R1 to change page. */
+const pressed = new Set();
+let nextMove = 0;
+const reachable = () => [...document.querySelectorAll('button, a[href], input, textarea, summary')]
+  .filter(node => !node.disabled && node.checkVisibility() && !node.closest('.titlebar .language-switch, .window-controls'));
+function moveFocus(x, y) {
+  const current = document.activeElement;
+  const nodes = reachable();
+  if (!nodes.includes(current)) { (el('settings-panel').hidden && !el('play').disabled ? el('play') : nodes[0])?.focus(); return; }
+  const box = node => { const r = node.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+  const from = box(current);
+  let best, score = Infinity;
+  for (const node of nodes) {
+    if (node === current) continue;
+    const to = box(node);
+    const along = (to.x - from.x) * x + (to.y - from.y) * y;
+    const aside = Math.abs((to.x - from.x) * y) + Math.abs((to.y - from.y) * x);
+    if (along > 4 && along + aside * 2.5 < score) { score = along + aside * 2.5; best = node; }
+  }
+  if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+}
+function press(button) {
+  const node = document.activeElement;
+  if (button === 0) {
+    if (node.matches?.('input:not([type=checkbox], [type=range]), textarea')) void api.openKeyboard();
+    else if (node === document.body) moveFocus(0, 0); else node.click();
+  } else if (button === 1 || button === 4) tab(false);
+  else if (button === 5) el('settings-tab').click();
+}
+function readGamepads(now) {
+  requestAnimationFrame(readGamepads);
+  if (!document.hasFocus()) return;
+  let x = 0, y = 0;
+  for (const pad of navigator.getGamepads()) {
+    if (!pad) continue;
+    for (const button of [0, 1, 4, 5]) {
+      const key = `${pad.index}:${button}`;
+      if (!pad.buttons[button]?.pressed) pressed.delete(key);
+      else if (!pressed.has(key)) { pressed.add(key); document.body.dataset.pad = 'true'; press(button); }
+    }
+    x ||= pad.buttons[15]?.pressed ? 1 : pad.buttons[14]?.pressed ? -1 : Math.abs(pad.axes[0]) > .6 ? Math.sign(pad.axes[0]) : 0;
+    y ||= pad.buttons[13]?.pressed ? 1 : pad.buttons[12]?.pressed ? -1 : Math.abs(pad.axes[1]) > .6 ? Math.sign(pad.axes[1]) : 0;
+  }
+  if (!x && !y) { nextMove = 0; return; }
+  if (now < nextMove) return;
+  nextMove = now + (nextMove ? 160 : 380);
+  document.body.dataset.pad = 'true';
+  const range = document.activeElement;
+  if (x && range.type === 'range') { range.valueAsNumber += x * 512; range.dispatchEvent(new Event('input')); }
+  else if (x) moveFocus(x, 0); else moveFocus(0, y);
+}
+window.addEventListener('gamepadconnected', () => requestAnimationFrame(readGamepads), { once: true });
