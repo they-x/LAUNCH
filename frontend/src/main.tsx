@@ -39,6 +39,7 @@ const router = createBrowserRouter([{
       lazy: async () => ({ Component: (await import('@/features/nav/Shell')).Shell }),
       children: [
         { index: true, lazy: async () => ({ Component: (await import('@/features/home/HomePage')).HomePage }) },
+        { path: 'packs', lazy: async () => { const { HomePage } = await import('@/features/home/HomePage'); return { Component: () => <HomePage all /> }; } },
         { path: 'packs/:slug/:section?', lazy: async () => ({ Component: (await import('@/features/pack/PackPage')).PackPage }) },
         { path: 'compte', lazy: async () => ({ Component: (await import('@/features/account/AccountPage')).AccountPage }) },
         { path: 'equipe', lazy: async () => ({ Component: (await import('@/features/admin/TeamPage')).TeamPage }) },

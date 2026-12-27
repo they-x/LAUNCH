@@ -1,13 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Folder, FolderInput, Undo2 } from 'lucide-react';
+import { Folder, Undo2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { cx, IconButton } from '@/socle';
 import { refreshPack, useHistory, useSftp } from '@/lib/data';
 import { ago, baseName, bytes, fullDate, plural } from '@/lib/format';
 import { failed } from '@/lib/toast';
 import type { Entry, HistoryItem, Pack } from '@/lib/types';
-import { AsyncButton, CopyLine, Dialog, openDialog, Spinner } from '@/components/ui';
+import { SftpConnect } from '@/components/SftpConnect';
+import { AsyncButton, Dialog, openDialog, Spinner } from '@/components/ui';
 import { download, folders, undo } from './actions';
 
 // ---------------------------------------------------------------- choisir un dossier
@@ -86,31 +87,15 @@ function HistoryDialog({ pack, close }: { pack: Pack; close: () => void }) {
 // ---------------------------------------------------------------- SFTP
 
 export const openSftp = (pack: Pack) => openDialog(close => <SftpDialog pack={pack} close={() => close(null)} />);
-const Step = ({ number, children }: { number: number; children: ReactNode }) => <li className="flex gap-3"><span className="font-display text-[18px] leading-6 text-faint">{number}</span><div className="min-w-0 flex-1 text-[14px]">{children}</div></li>;
 function SftpDialog({ pack, close }: { pack: Pack; close: () => void }) {
   const { data } = useSftp();
-  const ready = data && (data.password || data.keys.length > 0);
   return (
     <Dialog title="Accès SFTP" width={560} onClose={close}>
       {!data ? <Spinner /> : !data.enabled ? <p className="text-muted">Le SFTP est coupé sur ce serveur.</p> : (
         <div className="grid gap-5">
-          <p className="text-[14px] text-muted">Ouvre les fichiers du pack avec FileZilla, WinSCP ou Cyberduck. Tu vois exactement les mêmes fichiers qu’ici.</p>
-          <ol className="grid gap-5">
-            <Step number={1}>
-              {ready ? <>Ton accès est prêt : {[data.password && 'mot de passe SFTP', data.keys.length && plural(data.keys.length, 'clé SSH', 'clés SSH')].filter(Boolean).join(' et ')}. <Link to="/compte" onClick={close} className="underline underline-offset-4">Gérer</Link></>
-                : <>Crée d’abord un mot de passe SFTP ou ajoute ta clé SSH. <Link to="/compte" onClick={close} className="font-bold underline underline-offset-4">Créer mon accès</Link></>}
-            </Step>
-            <Step number={2}>
-              <p className="mb-3">Connecte-toi avec ces informations :</p>
-              <div className="grid gap-2">
-                <div className="grid grid-cols-[1fr_120px] gap-2"><CopyLine label="Hôte" value={data.host} /><CopyLine label="Port" value={String(data.port)} /></div>
-                <CopyLine label="Utilisateur" value={data.username} />
-                <CopyLine label="Dossier" value={`/${pack.slug}`} />
-              </div>
-            </Step>
-            <Step number={3}>Dépose tes fichiers, puis clique sur <b>Publier</b> : les joueurs ne voient rien avant.</Step>
-          </ol>
-          <a href={`sftp://${encodeURIComponent(data.username)}@${data.host}:${data.port}/${pack.slug}`} className="inline-flex items-center gap-2 text-[14px] font-semibold underline underline-offset-4"><FolderInput size={16} />Ouvrir dans mon logiciel SFTP</a>
+          <p className="text-[14px] text-muted">Les mêmes fichiers qu’ici, dans ton logiciel. Ceux du pack sont dans le dossier <b className="font-mono text-text">/{pack.slug}</b>.</p>
+          <SftpConnect access={data} folder={pack.slug} />
+          <p className="border-t border-line pt-4 text-[14px] text-muted">Après ton envoi, clique sur <b className="text-text">Publier</b> : les joueurs ne voient rien avant. Pour un accès permanent, <Link to="/compte" onClick={close} className="underline underline-offset-4 hover:text-text">ajoute une clé SSH ou un mot de passe</Link>.</p>
         </div>
       )}
     </Dialog>

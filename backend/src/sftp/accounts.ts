@@ -5,14 +5,18 @@ import { hashPassword, verifyPassword } from '../auth/argon2';
 import type { UserSession } from '../auth/tokens';
 import { PackError } from '../packs/tree';
 
-export interface SftpLogin { userId: string; username: string; role: UserSession['role']; slug: string | null }
+export interface SftpLogin { userId: string; username: string; role: UserSession['role']; slug: string | null; code?: string }
 
-/** "name" opens every pack, "name.pack-address" opens a single one. */
+/** "name" opens every pack, "name.pack-address" opens a single one. The email address works like the name. */
 export async function findLogin(login: string): Promise<SftpLogin | null> {
   const { rows } = await query(
-    `SELECT id, username, role FROM users WHERE suspended_at IS NULL AND (username = $1 OR starts_with($1, username || '.')) ORDER BY length(username) DESC`, [login]);
+    `SELECT u.id, u.username, u.role, n.name FROM users u CROSS JOIN LATERAL (VALUES (u.username::text, FALSE), (lower(u.email), TRUE)) n(name, email)
+     WHERE u.suspended_at IS NULL AND n.name <> '' AND (NOT n.email OR u.connect_id IS NOT NULL)
+       AND CASE WHEN n.email THEN lower($1) = n.name OR starts_with(lower($1), n.name || '.') ELSE $1 = n.name OR starts_with($1, n.name || '.') END
+       AND (NOT n.email OR NOT EXISTS (SELECT 1 FROM users o WHERE o.id <> u.id AND lower(o.email) = n.name))
+     ORDER BY n.email, length(n.name) DESC`, [login]);
   for (const row of rows) {
-    const slug = row.username === login ? null : login.slice(row.username.length + 1);
+    const slug = row.name.length === login.length ? null : login.slice(row.name.length + 1);
     if (slug && !(await query('SELECT 1 FROM endpoints WHERE slug = $1', [slug])).rowCount) continue;
     return { userId: row.id, username: row.username, role: row.role, slug };
   }
@@ -30,9 +34,43 @@ export async function checkPassword(login: SftpLogin | null, password: string): 
   return true;
 }
 
+const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const randomPassword = () => Array.from({ length: 24 }, () => alphabet[crypto.randomInt(alphabet.length)]).join('');
+
+export const CODE_MINUTES = 10;
+/** A used code only reopens connections for the program that used it: same address, still connected or cut for less than two minutes. */
+const REOPEN_MS = 2 * 60_000;
+const inUse = new Map<string, { ip: string; open: number; closedAt: number }>();
+const codeHash = (code: string) => crypto.createHash('sha256').update(code).digest('hex');
+
+export async function createCode(userId: string): Promise<{ password: string; expiresAt: string }> {
+  const password = randomPassword();
+  await query(`DELETE FROM sftp_codes WHERE expires_at < NOW() - INTERVAL '7 days'`);
+  const { rows: [row] } = await query(
+    `INSERT INTO sftp_codes (user_id, code_hash, expires_at) VALUES ($1, $2, NOW() + make_interval(mins => $3)) RETURNING expires_at`, [userId, codeHash(password), CODE_MINUTES]);
+  return { password, expiresAt: row.expires_at };
+}
+
+export async function checkCode(login: SftpLogin | null, password: string, ip: string): Promise<string | null> {
+  if (!login) return null;
+  const hash = codeHash(password);
+  // One statement, so two programs can never both be the first.
+  const { rows: [first] } = await query(
+    'UPDATE sftp_codes SET used_at = NOW() WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL AND expires_at > NOW() RETURNING id', [login.userId, hash]);
+  if (first) { inUse.set(first.id, { ip, open: 0, closedAt: Date.now() }); return first.id; }
+  const { rows: [used] } = await query('SELECT id FROM sftp_codes WHERE user_id = $1 AND code_hash = $2', [login.userId, hash]);
+  const session = used && inUse.get(used.id);
+  return session && session.ip === ip && (session.open > 0 || Date.now() - session.closedAt < REOPEN_MS) ? used.id : null;
+}
+export function codeOpened(id: string) { const session = inUse.get(id); if (session) session.open++; }
+export function codeClosed(id: string) {
+  const session = inUse.get(id);
+  if (session) { session.open--; session.closedAt = Date.now(); }
+  for (const [key, item] of inUse) if (!item.open && Date.now() - item.closedAt > REOPEN_MS) inUse.delete(key);
+}
+
 export async function createPassword(userId: string): Promise<string> {
-  const alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const password = Array.from({ length: 24 }, () => alphabet[crypto.randomInt(alphabet.length)]).join('');
+  const password = randomPassword();
   await query(
     `INSERT INTO sftp_passwords (user_id, password_hash) VALUES ($1, $2)
      ON CONFLICT (user_id) DO UPDATE SET password_hash = EXCLUDED.password_hash, created_at = NOW(), last_used_at = NULL`, [userId, await hashPassword(password)]);

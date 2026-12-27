@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { Client, utils } from 'ssh2';
 import type { ConnectConfig, SFTPWrapper } from 'ssh2';
 import AdmZip from 'adm-zip';
+import pg from 'pg';
 
 /**
  * Drives a running panel over HTTP and SFTP.
@@ -235,6 +236,40 @@ describe.skipIf(!base)('running panel', () => {
     single.client.end();
     const { history } = await admin.ok('GET', `/api/packs/${pack}/history`);
     expect(history[0].source).toBe('sftp');
+  });
+
+  it('accepts a one-time password once, then only for the same program', async () => {
+    const username = process.env.PACKPANEL_TEST_LOGIN!;
+    const { password: code } = await admin.ok('POST', '/api/account/sftp/code');
+    await expect(connect({ username, password: `${code}x` })).rejects.toThrow();
+    const first = await connect({ username, password: code });
+    // Programs open more connections to send several files at once.
+    const second = await connect({ username, password: code });
+    second.client.end();
+    first.client.end();
+    const { password: expired } = await admin.ok('POST', '/api/account/sftp/code');
+    if (process.env.DATABASE_URL) {
+      const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await db.connect();
+      await db.query('UPDATE sftp_codes SET expires_at = NOW() WHERE used_at IS NULL');
+      await db.end();
+      await expect(connect({ username, password: expired })).rejects.toThrow();
+    }
+  });
+
+  it('gives a pack to someone else', async () => {
+    const { user } = await admin.ok('POST', '/api/users', { username: `own-${suffix}`, password: `Test-${suffix}-Password1`, role: 'viewer' });
+    const mine = async () => (await admin.ok('GET', `/api/packs/${pack}`)).pack;
+    const before = await mine();
+    expect(before.mine).toBe(true);
+    expect((await admin.call('PUT', `/api/packs/${pack}/owner`, { userId: user.id })).status).toBe(409);
+    await admin.ok('PUT', `/api/users/${user.id}`, { role: 'operator' });
+    await admin.ok('PUT', `/api/packs/${pack}/owner`, { userId: user.id });
+    expect(await mine()).toMatchObject({ mine: false, owner: { id: user.id } });
+    const { permissions } = await admin.ok('GET', `/api/users/${user.id}/permissions`);
+    expect(permissions.find((item: any) => item.endpoint_id === before.id)).toMatchObject({ can_write: true, can_publish: true });
+    await admin.ok('PUT', `/api/packs/${pack}/owner`, { userId: before.owner.id });
+    await admin.ok('DELETE', `/api/users/${user.id}`);
   });
 
   it('accepts SSH keys and closes revoked connections', async () => {

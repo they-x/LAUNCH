@@ -1,5 +1,7 @@
 # Guide
 
+**Mes packs** : ceux qui sont à toi ou que tu peux modifier. **Tous les packs** : ceux de toute l’équipe. Un administrateur change le propriétaire d’un pack dans ses Réglages.
+
 ## Créer un pack
 
 **Nouveau pack** (accueil ou bouton + du menu) : un nom, une version de Minecraft, un loader. On part de zéro, d’une archive ZIP ou d’un autre pack. L’adresse du pack ne change plus ensuite.
@@ -10,7 +12,7 @@ Trois façons, toujours sur les mêmes fichiers :
 
 - **Glisser-déposer** dans la liste, y compris des dossiers entiers ou sur un sous-dossier. Un gros envoi coupé reprend tout seul.
 - **ZIP** : dépose-le, choisis « Décompresser ici ».
-- **SFTP** : crée ton mot de passe SFTP (ou ajoute ta clé SSH) dans *Mon compte*, puis connecte FileZilla, WinSCP ou Cyberduck avec l’hôte, le port et l’utilisateur affichés. Chaque pack est un dossier. La page se met à jour pendant l’envoi.
+- **SFTP** : bouton *Accès SFTP* du pack, puis **Se connecter** : WinSCP (ou ton logiciel sur Mac et Linux) s’ouvre déjà connecté. Sinon, entre ton adresse mail et le mot de passe à usage unique affiché. Il sert une fois, dans les 10 minutes. Pour un accès permanent : clé SSH ou mot de passe dans *Mon compte*. La page se met à jour pendant l’envoi.
 
 Clic droit sur un fichier : ouvrir, renommer, copier, déplacer, télécharger, décompresser, supprimer. Les raccourcis habituels marchent (⌘C, ⌘X, ⌘V, ⌘A, ⌘Z, F2, Suppr). Toute action s’annule, tout de suite ou plus tard dans **Historique**.
 

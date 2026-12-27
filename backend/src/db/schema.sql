@@ -412,3 +412,15 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_connect ON users(connect_id) WHERE connect_id IS NOT NULL;
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS id_token TEXT;
+
+-- Whose pack it is: the panel shows someone's own packs first. Rights stay in user_endpoint_permissions.
+ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES users(id) ON DELETE SET NULL;
+
+-- One-time SFTP passwords, for the "connect" button. Random and long, so a plain SHA-256 is enough.
+CREATE TABLE IF NOT EXISTS sftp_codes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash CHAR(64) UNIQUE NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ
+);

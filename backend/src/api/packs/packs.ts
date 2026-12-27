@@ -37,8 +37,10 @@ const summary = `
     i.server_address, i.server_name, i.file_policies, i.player_options_backup, i.launcher_enabled, l.logo_url, l.accent_color,
     r.version_num AS active_version, r.published_at, r.total_files AS active_files, r.total_bytes AS active_bytes,
     COALESCE(w.files, 0) AS files, COALESCE(w.bytes, 0) AS bytes, u.username AS changed_by,
-    COALESCE(p.can_write, FALSE) AS can_write, COALESCE(p.can_publish, FALSE) AS can_publish
+    COALESCE(p.can_write, FALSE) AS can_write, COALESCE(p.can_publish, FALSE) AS can_publish,
+    COALESCE(o.display_name, o.username) AS owner_name, COALESCE(e.owner_id = $1 OR p.can_write, FALSE) AS mine
   FROM endpoints e
+  LEFT JOIN users o ON o.id = e.owner_id
   LEFT JOIN LATERAL (SELECT * FROM instances WHERE endpoint_id = e.id ORDER BY created_at LIMIT 1) i ON TRUE
   LEFT JOIN launcher_projects l ON l.id = i.launcher_project_id
   LEFT JOIN LATERAL (SELECT * FROM releases WHERE endpoint_id = e.id AND is_active LIMIT 1) r ON TRUE
@@ -69,6 +71,7 @@ async function describe(row: any, role: any) {
     pending: { files: pending.files.length, settings: pending.settings.length, automatic: Boolean(row.auto_publish && row.auto_publish_pending) },
     changedAt: row.workspace_changed_at, changedBy: row.changed_by ?? null, createdAt: row.created_at,
     links: { mineLaunched: `${base}/${row.slug}/index.php`, manifest: `${base}/${row.slug}/packpanel.json` },
+    owner: row.owner_id ? { id: row.owner_id, name: row.owner_name } : null, mine: row.mine,
     access: accessOf(role, row)
   };
 }
@@ -102,7 +105,7 @@ export async function packRoutes(server: FastifyInstance) {
     const slug = wanted ?? await freeSlug(slugify(name));
     const id = await withTransaction(async client => {
       const { rows: [created] } = await client.query(
-        `INSERT INTO endpoints (slug, name, description, workspace_ready) VALUES ($1, $2, $3, TRUE) RETURNING id`, [slug, name, rest.description ?? '']);
+        `INSERT INTO endpoints (slug, name, description, workspace_ready, owner_id) VALUES ($1, $2, $3, TRUE, $4) RETURNING id`, [slug, name, rest.description ?? '', req.user!.userId]);
       if (req.user!.role !== 'admin') await client.query(
         'INSERT INTO user_endpoint_permissions (user_id, endpoint_id, can_write, can_publish) VALUES ($1, $2, TRUE, TRUE)', [req.user!.userId, created.id]);
       return created.id as string;
@@ -145,6 +148,25 @@ export async function packRoutes(server: FastifyInstance) {
     await recordAuditLog(req.user!.userId, 'update', 'pack', pack.id, { slug: pack.slug, settings: Object.keys(input) }, req.ip);
     const { rows: [row] } = await query(`${summary} WHERE e.id = $2`, [req.user!.userId, pack.id]);
     return { pack: await describe(row, req.user!.role) };
+  });
+
+  server.put('/:id/owner', async req => {
+    if (req.user!.role !== 'admin') throw new PackError('Seul un administrateur peut changer le propriétaire.', 403);
+    const pack = await packOf(req);
+    const { userId } = parseInput(z.object({ userId: z.string().uuid() }), req.body);
+    await withTransaction(async client => {
+      const { rows: [owner] } = await client.query('SELECT role FROM users WHERE id = $1 AND suspended_at IS NULL FOR SHARE', [userId]);
+      if (!owner) throw new PackError('Compte introuvable', 404);
+      if (owner.role === 'viewer') throw new PackError('Ce compte est en lecture. Donne-lui d’abord le rôle Édition.', 409);
+      await client.query('UPDATE endpoints SET owner_id = $2 WHERE id = $1', [pack.id, userId]);
+      // An owner can always work on their pack. Administrators already can.
+      if (owner.role !== 'admin') await client.query(
+        `INSERT INTO user_endpoint_permissions (user_id, endpoint_id, can_write, can_publish) VALUES ($1, $2, TRUE, TRUE)
+         ON CONFLICT (user_id, endpoint_id) DO UPDATE SET can_write = TRUE, can_publish = TRUE`, [userId, pack.id]);
+      await notify(client, 'pack', pack.id);
+    });
+    await recordAuditLog(req.user!.userId, 'change_owner', 'pack', pack.id, { slug: pack.slug, name: pack.name, owner: userId }, req.ip);
+    return { success: true };
   });
 
   server.delete('/:id', async req => {

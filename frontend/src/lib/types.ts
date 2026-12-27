@@ -17,6 +17,7 @@ export interface Pack {
   pending: { files: number; settings: number; automatic: boolean };
   changedAt: string | null; changedBy: string | null; createdAt: string;
   links: { mineLaunched: string; manifest: string };
+  owner: { id: string; name: string } | null; mine: boolean;
   access: { write: boolean; publish: boolean };
 }
 
@@ -57,7 +58,7 @@ export interface LauncherState {
 }
 
 export interface SftpAccess {
-  enabled: boolean; host: string; port: number; hostKey: string | null; username: string;
+  enabled: boolean; host: string; port: number; hostKey: string | null; username: string; email: string | null;
   password: { createdAt: string; lastUsedAt: string | null } | null;
   keys: { id: string; name: string; fingerprint: string; createdAt: string; lastUsedAt: string | null }[];
   newPassword?: string;

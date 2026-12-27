@@ -9,6 +9,7 @@ import { client, useMe, useSftp } from '@/lib/data';
 import { ago, fullDate } from '@/lib/format';
 import { copyText, toast } from '@/lib/toast';
 import type { SftpAccess } from '@/lib/types';
+import { SftpConnect } from '@/components/SftpConnect';
 import { AsyncButton, confirmDialog, CopyLine, Dialog, Field, openDialog, Page, Panel, Spinner } from '@/components/ui';
 
 export function AccountPage() {
@@ -51,9 +52,9 @@ function Sftp() {
     <Panel title="Accès SFTP" text="Pour ouvrir les fichiers de tes packs avec FileZilla, WinSCP ou Cyberduck.">
       {!data ? <Spinner /> : !data.enabled ? <p className="text-muted">Le SFTP est coupé sur ce serveur.</p> : (
         <div className="grid gap-6">
-          <div className="grid gap-2 md:grid-cols-[1fr_140px_1fr]"><CopyLine label="Hôte" value={data.host} /><CopyLine label="Port" value={String(data.port)} /><CopyLine label="Utilisateur" value={data.username} /></div>
+          <SftpConnect access={data} />
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-            <span className="text-[14px]"><b className="block">Mot de passe SFTP</b><span className="text-muted">{data.password ? `Créé ${ago(data.password.createdAt)} · dernière connexion : ${ago(data.password.lastUsedAt)}` : 'Différent de ton mot de passe habituel. Aucun pour l’instant.'}</span></span>
+            <span className="text-[14px]"><b className="block">Mot de passe permanent</b><span className="text-muted">{data.password ? `Créé ${ago(data.password.createdAt)} · dernière connexion : ${ago(data.password.lastUsedAt)}` : 'Facultatif, pour un logiciel qui se connecte tout seul.'}</span></span>
             <span className="flex items-center gap-2">
               <AsyncButton small onClick={create}>{data.password ? 'Remplacer' : 'Créer un mot de passe'}</AsyncButton>
               {data.password && <IconButton label="Supprimer le mot de passe SFTP" size={40} onClick={() => void confirmDialog({ title: 'Supprimer le mot de passe SFTP', action: 'Supprimer', text: 'Les logiciels qui l’utilisent ne pourront plus se connecter.', run: async () => { await api('DELETE', '/api/account/sftp/password'); await reloadSftp(); } })}><Trash2 size={17} /></IconButton>}

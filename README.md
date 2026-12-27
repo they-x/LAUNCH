@@ -25,7 +25,7 @@ Mettre à jour : `git pull --ff-only && sudo bash scripts/deploy.sh`.
 
 ## Connexion avec CONNECT
 
-Dans CONNECT, crée le client `launch` avec l’adresse de retour `https://<panneau>/api/auth/callback`, puis remplis dans `.env` : `PANEL_URL`, `CONNECT_URL`, `CONNECT_CLIENT_SECRET`. Le compte local reste utilisable en secours.
+Dans CONNECT, crée le client `launch` avec l’adresse de retour `https://<panneau>/api/auth/callback`, puis remplis dans `.env` : `PANEL_URL`, `CONNECT_URL`, `CONNECT_CLIENT_SECRET`. Il n’y a alors plus de comptes locaux. En secours, si CONNECT est en panne : vide `CONNECT_URL` dans `.env` et relance l’API, la connexion par mot de passe revient.
 
 ## Développer
 

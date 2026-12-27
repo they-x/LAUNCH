@@ -4,16 +4,26 @@ import { query } from '../../db';
 import { sftpAddress } from '../../config';
 import { authenticateRequest, recordAuditLog } from '../../auth/middleware';
 import { PackError } from '../../packs/tree';
-import { addKey, createPassword, sftpAccess } from '../../sftp/accounts';
+import { addKey, createCode, createPassword, sftpAccess } from '../../sftp/accounts';
 import { disconnectUser, sftpFingerprint } from '../../sftp/server';
 import { parseInput } from '../packs/access';
 
 /** SFTP access of the signed-in person. */
 export async function accountRoutes(server: FastifyInstance) {
   server.addHook('preHandler', authenticateRequest);
-  const describe = async (userId: string) => ({ ...sftpAddress(), hostKey: sftpFingerprint(), ...await sftpAccess(userId) });
+  const describe = async (userId: string) => {
+    const { rows: [user] } = await query('SELECT email FROM users WHERE id = $1 AND connect_id IS NOT NULL', [userId]);
+    return { ...sftpAddress(), hostKey: sftpFingerprint(), email: user?.email ?? null, ...await sftpAccess(userId) };
+  };
 
   server.get('/sftp', async req => ({ ...await describe(req.user!.userId), username: req.user!.username }));
+
+  server.post('/sftp/code', async (req, reply) => {
+    if (!sftpAddress().enabled) throw new PackError('Le SFTP est coupé sur ce serveur.', 409);
+    const code = await createCode(req.user!.userId);
+    await recordAuditLog(req.user!.userId, 'sftp_code', 'user', req.user!.userId, {}, req.ip);
+    return reply.header('Cache-Control', 'no-store').send(code);
+  });
 
   server.post('/sftp/password', async (req, reply) => {
     const password = await createPassword(req.user!.userId);

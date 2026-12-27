@@ -1,5 +1,6 @@
 // Accounts, sign-in, uploads under bad conditions and large packs, through the real interface.
-// Same variables as launch.test.mjs. PACKPANEL_E2E_CONNECT=1 when the fake CONNECT of the backend tests is running.
+// Same variables as launch.test.mjs. PACKPANEL_E2E_CONNECT=1 when the panel uses the fake CONNECT of the backend tests:
+// there are no local accounts then, so only the CONNECT test runs.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
@@ -8,12 +9,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { chromium } from 'playwright';
+import ssh2 from 'ssh2';
 
 const URL_ = process.env.PACKPANEL_E2E_URL ?? 'http://localhost:5190';
 const LOGIN = process.env.PACKPANEL_E2E_LOGIN ?? 'admin';
 const PASSWORD = process.env.PACKPANEL_E2E_PASSWORD;
 const tag = Date.now().toString(36);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'launch-e2e-'));
+const CONNECT = Boolean(process.env.PACKPANEL_E2E_CONNECT);
 let browser, adminContext;
 const packs = [];
 
@@ -27,8 +30,7 @@ const totp = secret => {
 const shot = async (name, page) => { if (process.env.SHOTS) { await page.waitForTimeout(350); await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`) }); } };
 const newContext = () => browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] });
 const open = async (context, url) => { const page = await context.newPage(); page.setDefaultTimeout(10_000); await page.goto(URL_ + url); return page; };
-const localForm = async page => { await page.getByText('Se connecter').first().waitFor(); const local = page.getByRole('button', { name: 'Utiliser un compte local' }); if (await local.count()) await local.click(); };
-const signIn = async (page, name, password) => { await localForm(page); await page.getByLabel('Nom d’utilisateur').fill(name); await page.getByLabel('Mot de passe').fill(password); await page.getByRole('button', { name: 'Se connecter', exact: true }).click(); };
+const signIn = async (page, name, password) => { await page.getByLabel('Nom d’utilisateur').fill(name); await page.getByLabel('Mot de passe').fill(password); await page.getByRole('button', { name: 'Se connecter', exact: true }).click(); };
 const call = (method, url, data) => adminContext.request.fetch(URL_ + url, { method, data, headers: { origin: URL_ } });
 const newPack = async name => { const answer = await call('POST', '/api/packs', { name: `${name} ${tag}`, minecraftVersion: '1.21.1', loader: 'vanilla' }); assert.equal(answer.status(), 201, await answer.text()); const pack = await answer.json(); packs.push(pack); return pack; };
 const row = (page, name) => page.locator(`[role=row][data-path$="${name}"]`).first();
@@ -37,6 +39,7 @@ const choose = async (page, files) => { const [chooser] = await Promise.all([pag
 before(async () => {
   browser = await chromium.launch({ executablePath: process.env.PACKPANEL_E2E_BROWSER || undefined });
   adminContext = await newContext();
+  if (CONNECT) return;
   const answer = await call('POST', '/api/auth/login', { username: LOGIN, password: PASSWORD, cookieOnly: true });
   assert.ok(answer.ok(), await answer.text());
 });
@@ -47,7 +50,7 @@ after(async () => {
 });
 
 describe('LAUNCH', { concurrency: true }, () => {
-  test('password, two-step sign-in, recovery code, devices, SSH key', async () => {
+  test('password, two-step sign-in, recovery code, devices, SSH key', { skip: CONNECT }, async () => {
     const name = `perso-${tag}`;
     const user = await (await call('POST', '/api/users', { username: name, password: 'PremierMot1234', role: 'operator' })).json();
     const context = await newContext();
@@ -73,7 +76,7 @@ describe('LAUNCH', { concurrency: true }, () => {
     const other = await newContext();
     const second = await open(other, '/');
     await signIn(second, name, 'PremierMot1234');
-    await second.getByRole('heading', { name: 'Packs', level: 1 }).waitFor();
+    await second.getByRole('heading', { name: 'Mes packs', level: 1 }).waitFor();
     await page.reload();
     await page.getByRole('button', { name: 'Déconnecter', exact: true }).waitFor();
     await page.getByLabel('Mot de passe actuel').fill('mauvais');
@@ -106,7 +109,7 @@ describe('LAUNCH', { concurrency: true }, () => {
     await again.getByRole('alert').waitFor();
     await again.getByLabel('Code de vérification').fill(recovery);
     await again.getByRole('button', { name: 'Se connecter', exact: true }).click();
-    await again.getByRole('heading', { name: 'Packs', level: 1 }).waitFor();
+    await again.getByRole('heading', { name: 'Mes packs', level: 1 }).waitFor();
     await third.close();
     await page.getByRole('button', { name: 'Désactiver' }).click();
     await page.getByLabel('Ton mot de passe').fill('DeuxiemeMot1234');
@@ -116,13 +119,22 @@ describe('LAUNCH', { concurrency: true }, () => {
     await call('DELETE', `/api/users/${user.id ?? user.user?.id}`);
   });
 
-  test('CONNECT sign-in, suite menu, then removed access', { skip: !process.env.PACKPANEL_E2E_CONNECT }, async () => {
+  test('CONNECT sign-in, suite menu, then removed access', { skip: !CONNECT }, async () => {
     const context = await newContext();
     const page = await open(context, '/compte');
+    assert.equal(await page.getByLabel('Mot de passe').count(), 0, 'aucun compte local');
     await page.getByRole('link', { name: 'Se connecter avec CONNECT.' }).click();
     await page.getByRole('link', { name: 'Béa Essai 2' }).click();
     await page.getByRole('heading', { name: 'Mon compte' }).waitFor();
     await page.getByText('se règlent dans CONNECT').waitFor();
+    // SFTP : l'adresse mail sert d'identifiant
+    const access = await page.evaluate(() => fetch('/api/account/sftp').then(response => response.json()));
+    const { password } = await page.evaluate(() => fetch('/api/account/sftp/code', { method: 'POST' }).then(response => response.json()));
+    assert.match(access.email, /@example\.test$/);
+    await page.getByText(access.email).first().waitFor();
+    const program = new ssh2.Client();
+    await new Promise((resolve, reject) => program.on('ready', resolve).on('error', reject).connect({ host: access.host, port: access.port, username: access.email, password }));
+    program.end();
     // Lanceur de la suite
     await page.getByRole('button', { name: /applications|suite|LAUNCH/i }).first().click();
     await page.getByText('ORGANIZE').first().waitFor();
@@ -141,7 +153,7 @@ describe('LAUNCH', { concurrency: true }, () => {
     await context.close();
   });
 
-  test('a cut connection resumes the upload; an upload can be cancelled', async () => {
+  test('a cut connection resumes the upload; an upload can be cancelled', { skip: CONNECT }, async () => {
     const pack = await newPack('Coupure');
     const page = await open(adminContext, `/packs/${pack.slug}`);
     const file = path.join(work, 'lourd.jar');
@@ -167,7 +179,7 @@ describe('LAUNCH', { concurrency: true }, () => {
     await page.close();
   });
 
-  test('picture preview, unreadable file, someone else saving first', async () => {
+  test('picture preview, unreadable file, someone else saving first', { skip: CONNECT }, async () => {
     const pack = await newPack('Apercu');
     const page = await open(adminContext, `/packs/${pack.slug}`);
     const put = (name, body) => adminContext.request.put(`${URL_}/api/packs/${pack.id}/files/content?path=${name}`, { data: body, headers: { origin: URL_, 'content-type': 'application/octet-stream' } });
@@ -194,7 +206,7 @@ describe('LAUNCH', { concurrency: true }, () => {
     await page.close();
   });
 
-  test('a pack of 7000 files stays fast', async () => {
+  test('a pack of 7000 files stays fast', { skip: CONNECT }, async () => {
     const pack = await newPack('Enorme');
     for (let index = 0; index < 7000; index++) {
       const folder = path.join(work, 'enorme', index < 2500 ? 'config' : `kubejs/dossier-${index % 40}`);
@@ -227,7 +239,7 @@ describe('LAUNCH', { concurrency: true }, () => {
     await page.close();
   });
 
-  test('wrong addresses and small mistakes are explained', async () => {
+  test('wrong addresses and small mistakes are explained', { skip: CONNECT }, async () => {
     const page = await open(adminContext, '/packs/rien-du-tout');
     await page.getByText('Ce pack n’existe pas').waitFor();
     await page.goto(`${URL_}/nimporte`);

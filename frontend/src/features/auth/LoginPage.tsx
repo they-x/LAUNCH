@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
+import { LoadFailed } from '@/socle';
 import { api, get } from '@/lib/api';
 import { client } from '@/lib/data';
 import { AsyncButton, Field, Logo, Wordmark } from '@/components/ui';
@@ -15,14 +16,14 @@ const inside = (next: string | null) => next && /^\/(?![/\\])/.test(next) ? next
 export function LoginPage() {
   const [params] = useSearchParams();
   const next = inside(params.get('next'));
-  const { data: options, isError } = useQuery({ queryKey: ['options'], queryFn: () => get<{ connect: boolean }>('/api/auth/options'), staleTime: Infinity });
-  const [local, setLocal] = useState(false);
+  const { data: options, isError, refetch } = useQuery({ queryKey: ['options'], queryFn: () => get<{ connect: boolean }>('/api/auth/options'), staleTime: Infinity });
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState(ERRORS[params.get('error') ?? ''] ?? (params.has('error') ? 'Connexion impossible.' : ''));
   const [busy, setBusy] = useState(false);
-  const form = local || options?.connect === false || isError;
+  // Sans CONNECT (installation à part), le panneau garde ses propres comptes
+  const form = options?.connect === false;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -49,10 +50,10 @@ export function LoginPage() {
         </div>
         {error && <p role="alert" className="mt-6 rounded-[8px] border border-accent bg-accent-soft px-4 py-3 text-[14px]">{error}</p>}
         {params.has('out') && !error && <p className="mt-6 text-center text-[14px] text-muted">Session fermée.</p>}
-        {options?.connect && !form && (
+        {isError && <div className="mt-8"><LoadFailed text="LAUNCH ne répond pas." retry={() => void refetch()} /></div>}
+        {options?.connect && (
           <div className="mt-8 grid gap-4">
             <a href={`/api/auth/connect?next=${encodeURIComponent(next)}`} className="flex h-12 items-center justify-center rounded-[8px] bg-accent font-bold text-accent-ink hover:brightness-105">Se connecter avec CONNECT.</a>
-            <button type="button" onClick={() => setLocal(true)} className="text-[13px] text-muted underline-offset-4 hover:text-text hover:underline">Utiliser un compte local</button>
           </div>
         )}
         {form && (
@@ -64,7 +65,6 @@ export function LoginPage() {
               <Field label="Code de vérification" hint="Celui de ton application, ou un code de secours."><input className="field" name="code" autoComplete="one-time-code" autoFocus required value={code} onChange={event => setCode(event.target.value)} /></Field>
             )}
             <AsyncButton primary type="submit" busy={busy} className="justify-center">Se connecter</AsyncButton>
-            {options?.connect && <button type="button" onClick={() => setLocal(false)} className="text-[13px] text-muted underline-offset-4 hover:text-text hover:underline">Revenir à CONNECT.</button>}
           </form>
         )}
       </div>

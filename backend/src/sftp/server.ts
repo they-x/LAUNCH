@@ -8,7 +8,7 @@ import { query } from '../db';
 import { recordAuditLog } from '../auth/middleware';
 import { PackError } from '../packs/tree';
 import { MAX_FILE_BYTES } from '../packs/objects';
-import { SftpLogin, checkPassword, findLogin, fingerprint } from './accounts';
+import { SftpLogin, checkCode, checkPassword, codeClosed, codeOpened, findLogin, fingerprint } from './accounts';
 import { Entry, PackFilesystem } from './filesystem';
 
 const { STATUS_CODE, OPEN_MODE } = utils.sftp;
@@ -255,6 +255,8 @@ export function startSftpServer(log: Logger, port = config.SFTP_PORT, host = con
         if (blocked(ip)) { context.reject(); client.end(); return; }
         const account = await findLogin(context.username);
         if (context.method === 'password') {
+          const code = await checkCode(account, context.password, ip);
+          if (code) { login = { ...account!, code }; context.accept(); return; }
           if (await checkPassword(account, context.password)) { login = account; context.accept(); return; }
           recordFailure(ip);
         } else if (context.method === 'publickey') {
@@ -270,6 +272,7 @@ export function startSftpServer(log: Logger, port = config.SFTP_PORT, host = con
       const user = login!;
       failures.delete(ip);
       connections.set(client, user.userId);
+      if (user.code) codeOpened(user.code);
       void recordAuditLog(user.userId, 'sftp_login', 'user', user.userId, { username: user.username, pack: user.slug }, ip).catch(() => {});
       client.on('session', accept => {
         const session = accept();
@@ -281,7 +284,7 @@ export function startSftpServer(log: Logger, port = config.SFTP_PORT, host = con
     });
     client.on('close', () => {
       clearTimeout(deadline);
-      connections.delete(client);
+      if (connections.delete(client) && login?.code) codeClosed(login.code);
       for (const cleanup of cleanups) void cleanup().catch(error => log.warn({ err: error }, 'SFTP cleanup failed'));
     });
   });

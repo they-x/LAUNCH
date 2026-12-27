@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { HardDrive, KeyRound, Keyboard, LayoutGrid, Plus, Settings, Users, ArrowUpRight } from 'lucide-react';
+import { HardDrive, KeyRound, Keyboard, LayoutGrid, Library, Plus, Settings, Users, ArrowUpRight } from 'lucide-react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import {
   AccountSheet, Avatar, ContextMenuHost, contextMenu, generalMenu, IconButton, keys, NavGroup, NavItem, noteLocation, PageTitle, SheetActions, SheetIdentity,
@@ -17,6 +17,8 @@ import { packMenu, SECTIONS } from '@/features/pack/menu';
 import { SearchOverlay } from './SearchOverlay';
 
 const ROLES = { admin: 'Administration', operator: 'Édition', viewer: 'Lecture' };
+
+const MENU_PACKS = 8;
 
 /** Un composant stable par image : sinon chaque rendu du menu la recharge */
 const icons = new Map<string, Icon>();
@@ -59,6 +61,16 @@ function Inside() {
   const create = () => void newPack(navigate);
   const connect = apps?.find(app => app.id === 'connect')?.uri;
   const [, area, slug, section = 'fichiers'] = pathname.split('/');
+  const mine = packs?.filter(pack => pack.mine) ?? [];
+  const opened = area === 'packs' ? packs?.find(pack => pack.slug === slug) : undefined;
+  // Le menu reste court : les packs récents, plus celui qui est ouvert
+  const shown = mine.filter((pack, index) => index < MENU_PACKS || pack === opened);
+  const packItem = (pack: Pack) => {
+    const active = pack === opened;
+    return <NavItem key={pack.id} to={packUrl(pack.slug)} label={pack.name} active={active} icon={iconOf(pack)}
+      onContextMenu={event => contextMenu(event, () => packMenu(pack, me, navigate))}
+      tabs={SECTIONS.map(item => ({ to: packUrl(pack.slug, item.id), label: item.label, active: active && section === item.id }))} />;
+  };
 
   return (
     <div onContextMenu={event => generalMenu(event, {
@@ -76,15 +88,13 @@ function Inside() {
             'sep', { label: 'Se déconnecter', danger: true, onClick: signOut }
           ])
         }}>
-        <NavGroup label="Packs">
-          <NavItem to="/" label="Tous les packs" icon={LayoutGrid} active={pathname === '/'} />
-          {packs?.map(pack => {
-            const active = area === 'packs' && slug === pack.slug;
-            return <NavItem key={pack.id} to={packUrl(pack.slug)} label={pack.name} active={active}
-              icon={iconOf(pack)}
-              onContextMenu={event => contextMenu(event, () => packMenu(pack, me, navigate))}
-              tabs={SECTIONS.map(item => ({ to: packUrl(pack.slug, item.id), label: item.label, active: active && section === item.id }))} />;
-          })}
+        <NavGroup label="Mes packs">
+          <NavItem to="/" label="Vue d’ensemble" icon={LayoutGrid} active={pathname === '/'} />
+          {shown.map(packItem)}
+        </NavGroup>
+        <NavGroup label="Toute l’équipe">
+          <NavItem to="/packs" label="Tous les packs" icon={Library} active={area === 'packs' && !slug} />
+          {opened && !opened.mine && packItem(opened)}
         </NavGroup>
         {me.role === 'admin' && (
           <NavGroup label="Gestion">

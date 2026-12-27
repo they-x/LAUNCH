@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Chip } from '@/socle';
-import { post } from '@/lib/api';
-import { useMe } from '@/lib/data';
+import { api, get, post } from '@/lib/api';
+import { client, useMe } from '@/lib/data';
 import { bytes } from '@/lib/format';
 import { memoryOf, withMemory } from '@/lib/memory';
 import { failed, toast } from '@/lib/toast';
-import type { Pack, PackSettings } from '@/lib/types';
+import type { Pack, PackSettings, Role } from '@/lib/types';
 import { AsyncButton, CopyLine, Dot, Field, Panel, Toggle } from '@/components/ui';
 import { SaveBar, useDraft } from '@/components/useDraft';
 import { GameFields } from './GameFields';
@@ -104,11 +104,29 @@ export function SettingsSection({ pack }: { pack: Pack }) {
           </div>
           <p className="mt-3 text-[13px] text-muted">Ces adresses ne changent jamais, même si tu renommes le pack.</p>
         </Panel>
+        {me?.role === 'admin' && <Owner pack={pack} />}
         {me?.role === 'admin' && (
           <Panel title="Supprimer le pack" text="Efface les fichiers, toutes les versions et les installeurs. Les joueurs perdent l’accès au pack." action={<Chip onClick={() => void deletePack(pack, navigate)}><Trash2 size={15} />Supprimer</Chip>} />
         )}
       </div>
       <SaveBar show={changed && write} onSave={save} onCancel={reset} />
     </div>
+  );
+}
+
+function Owner({ pack }: { pack: Pack }) {
+  const { data: users } = useQuery({ queryKey: ['users'], queryFn: () => get<{ users: { id: string; username: string; display_name: string | null; role: Role; suspended_at: string | null }[] }>('/api/users').then(data => data.users) });
+  const change = useMutation({
+    mutationFn: (userId: string) => api('PUT', `/api/packs/${pack.id}/owner`, { userId }), onError: failed,
+    onSuccess: async () => { await client.invalidateQueries({ queryKey: ['packs'] }); toast('Propriétaire changé.'); }
+  });
+  const choices = users?.filter(user => user.id === pack.owner?.id || user.role !== 'viewer' && !user.suspended_at) ?? [];
+  return (
+    <Panel title="Propriétaire" text="Le pack apparaît dans « Mes packs » chez cette personne, qui peut le modifier et le publier. La personne d’avant garde ses droits : ils se changent dans Équipe.">
+      <select className="field md:max-w-[360px]" aria-label="Propriétaire" disabled={!users || change.isPending} value={pack.owner?.id ?? ''} onChange={event => change.mutate(event.target.value)}>
+        {!pack.owner && <option value="" disabled>Personne</option>}
+        {choices.map(user => <option key={user.id} value={user.id}>{user.display_name || user.username}</option>)}
+      </select>
+    </Panel>
   );
 }

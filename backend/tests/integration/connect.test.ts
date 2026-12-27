@@ -44,6 +44,14 @@ describe.skipIf(!base || !connect)('sign-in through CONNECT.', () => {
     expect((await get('/api/auth/me', session)).status).toBe(401);
   });
 
+  it('has no local accounts', async () => {
+    const { session } = await signIn(1);
+    const origin = { origin: `http://${host}` };
+    for (const [method, url] of [['POST', '/api/auth/login'], ['PUT', '/api/auth/password'], ['POST', '/api/auth/2fa/setup'], ['POST', '/api/users']]) {
+      expect((await get(url, session, origin, method)).status, url).toBe(403);
+    }
+  });
+
   it('gives new people reading rights and a distinct short name', async () => {
     const [first, second] = [await signIn(1), await signIn(3)];
     const [a, b] = await Promise.all([first, second].map(async ({ session }) => (await get('/api/auth/me', session)).data.user));

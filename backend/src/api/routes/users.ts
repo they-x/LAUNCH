@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query, withTransaction } from '../../db';
 import { authenticateRequest, requireRole, recordAuditLog } from '../../auth/middleware';
 import { hashPassword } from '../../auth/argon2';
+import { connectEnabled } from '../../auth/connect';
 import { disconnectUser } from '../../sftp/server';
 
 export async function userRoutes(fastify: FastifyInstance) {
@@ -20,6 +21,7 @@ export async function userRoutes(fastify: FastifyInstance) {
 
   // 2. Create user (Admin only)
   fastify.post('/users', { preHandler: [requireRole(['admin'])] }, async (req, reply) => {
+    if (connectEnabled()) return reply.status(403).send({ error: 'Les comptes viennent de CONNECT. Donne l’accès à LAUNCH là-bas.' });
     const schema = z.object({
       username: z.string().min(3).max(64),
       password: z.string().min(10, 'Le mot de passe doit contenir au moins 10 caractères').max(128),
@@ -72,6 +74,7 @@ export async function userRoutes(fastify: FastifyInstance) {
     }
 
     const { role, password } = parsed.data;
+    if (password && connectEnabled()) return reply.status(403).send({ error: 'Le mot de passe se change dans CONNECT.' });
 
     if (role && role !== 'admin') {
       const others = await query(`SELECT 1 FROM users WHERE role = 'admin' AND id::text <> $1 LIMIT 1`, [id]);

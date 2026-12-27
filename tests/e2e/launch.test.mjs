@@ -48,9 +48,6 @@ test('sign in with the local account', async () => {
   await page.goto(`${URL_}/packs/x`);
   await page.waitForURL(/\/login\?next=/);
   await shot('login');
-  const local = page.getByRole('button', { name: 'Utiliser un compte local' });
-  await page.getByText('Se connecter').first().waitFor();
-  if (await local.count()) await local.click();
   await page.getByLabel('Nom d’utilisateur').fill(LOGIN);
   await page.getByLabel('Mot de passe').fill('mauvais-mot-de-passe');
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
@@ -62,7 +59,7 @@ test('sign in with the local account', async () => {
 
 test('create a pack', async () => {
   await page.goto(URL_);
-  await page.getByRole('heading', { name: 'Packs', level: 1 }).waitFor();
+  await page.getByRole('heading', { name: 'Mes packs', level: 1 }).waitFor();
   await page.locator('main').getByRole('button', { name: 'Nouveau pack' }).click();
   const box = dialog('Nouveau pack');
   await box.getByLabel('Nom').fill(NAME);
@@ -327,7 +324,7 @@ test('launcher: turn on, look, colour, image, player page', async () => {
 
 test('SFTP: create the password and work with a real client', async () => {
   await page.goto(`${URL_}/compte`);
-  const button = page.getByRole('button', { name: /Créer un mot de passe|Remplacer/ });
+  const button = page.getByRole('button', { name: /^(Créer un mot de passe|Remplacer)$/ });
   await button.click();
   const replace = dialog('Nouveau mot de passe SFTP');
   await Promise.race([dialog('Ton mot de passe SFTP').waitFor(), replace.waitFor()]);
@@ -351,9 +348,21 @@ test('SFTP: create the password and work with a real client', async () => {
   await row('par-sftp.txt').waitFor({ state: 'detached' });
   connection.end();
   await page.getByRole('button', { name: 'Accès SFTP' }).last().click();
-  await dialog('Accès SFTP').getByText(`/${SLUG}`).waitFor();
+  const box = dialog('Accès SFTP');
+  await box.getByText(`/${SLUG}`).waitFor();
+  // Mot de passe à usage unique : il ouvre une fois, puis plus rien depuis un autre programme
+  await box.getByRole('button', { name: 'Créer un mot de passe à usage unique' }).click();
+  await box.getByText('Sert une seule fois').waitFor();
+  const once = await box.locator('.select-all').last().innerText();
   await shot('sftp');
-  await dialog('Accès SFTP').getByRole('button', { name: 'Fermer' }).click();
+  const quick = new ssh2.Client();
+  await new Promise((resolve, reject) => quick.on('ready', resolve).on('error', reject).connect({ host: access.host, port: access.port, username: access.username, password: once }));
+  quick.end();
+  // Le bouton ouvre le logiciel SFTP avec un accès tout neuf
+  const [answer] = await Promise.all([page.waitForResponse(/\/api\/account\/sftp\/code$/), box.getByRole('button', { name: /^Se connecter avec/ }).click()]);
+  assert.equal(answer.status(), 200);
+  await toast(/s’ouvre/);
+  await box.getByRole('button', { name: 'Fermer' }).click();
   await page.getByRole('button', { name: 'Historique' }).click();
   await dialog('Historique des fichiers').getByText('a changé par SFTP').first().waitFor();
   await shot('historique');
@@ -396,8 +405,6 @@ test('team: add, change, limit and delete an account', async () => {
   const theirs = await other.newPage();
   await theirs.goto(`${URL_}/login`);
   await theirs.getByText('Se connecter').first().waitFor();
-  const local = theirs.getByRole('button', { name: 'Utiliser un compte local' });
-  if (await local.count()) await local.click();
   await theirs.getByLabel('Nom d’utilisateur').fill(user);
   await theirs.getByLabel('Mot de passe').fill('MotDePasse123');
   await theirs.getByRole('button', { name: 'Se connecter', exact: true }).click();
@@ -414,6 +421,30 @@ test('team: add, change, limit and delete an account', async () => {
   await page.getByRole('button', { name: 'Journal' }).click();
   await page.getByText('a publié').first().waitFor();
   await shot('journal');
+});
+
+test('my packs and everyone’s packs are apart', async () => {
+  const menu = page.getByRole('navigation').first();
+  await page.goto(URL_);
+  await page.getByRole('heading', { name: 'Mes packs', level: 1 }).waitFor();
+  await page.locator('main').getByRole('link', { name: new RegExp(NAME) }).waitFor();
+  // Le pack passe à quelqu'un d'autre : il quitte « Mes packs », pas « Tous les packs »
+  const person = `proprio-${Date.now().toString(36)}`;
+  const { user } = await page.evaluate(username => fetch('/api/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: 'MotDePasse123', role: 'operator' }) }).then(response => response.json()), person);
+  await section('reglages');
+  await page.getByRole('combobox', { name: 'Propriétaire' }).selectOption({ label: person });
+  await toast('Propriétaire changé');
+  await shot('proprietaire');
+  await menu.getByRole('link', { name: NAME }).waitFor();
+  await page.goto(URL_);
+  await page.getByRole('heading', { name: 'Mes packs', level: 1 }).waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByRole('link', { name: new RegExp(NAME) }).count(), 0);
+  await page.getByRole('link', { name: 'Tous les packs' }).first().click();
+  await page.getByRole('heading', { name: 'Tous les packs', level: 1 }).waitFor();
+  await page.locator('main').getByRole('link', { name: new RegExp(`${NAME}.*${person}`, 's') }).waitFor();
+  await shot('tous-les-packs');
+  await page.evaluate(id => fetch(`/api/users/${id}`, { method: 'DELETE' }), user.id);
 });
 
 test('system page', async () => {
@@ -445,7 +476,7 @@ async function remove(slug) {
   await page.getByRole('menuitem', { name: 'Supprimer…' }).click();
   await dialog('Supprimer le pack').getByRole('textbox').fill(slug);
   await dialog('Supprimer le pack').getByRole('button', { name: 'Supprimer pour toujours' }).click();
-  await page.getByRole('heading', { name: 'Packs', level: 1 }).waitFor();
+  await page.getByRole('heading', { name: 'Mes packs', level: 1 }).waitFor();
 }
 test('delete the pack', async () => {
   await section('fichiers');

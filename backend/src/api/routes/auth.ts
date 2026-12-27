@@ -68,8 +68,13 @@ export async function authRoutes(fastify: FastifyInstance) {
     }
   });
 
+  // With CONNECT. there are no local accounts: no password sign-in, no password or second step to manage here.
+  const localOnly = async (_req: FastifyRequest, reply: FastifyReply) => {
+    if (connectEnabled()) return reply.status(403).send({ error: 'La connexion se fait avec CONNECT.' });
+  };
+
   // Login
-  fastify.post('/login', async (req, reply) => {
+  fastify.post('/login', { preHandler: [localOnly] }, async (req, reply) => {
     const ip = req.ip;
     const now = Date.now();
     const rate = loginRateLimitMap.get(ip);
@@ -217,11 +222,11 @@ export async function authRoutes(fastify: FastifyInstance) {
     });
   };
 
-  fastify.get('/2fa/setup', { preHandler: [authenticateRequest] }, handle2faSetup);
-  fastify.post('/2fa/setup', { preHandler: [authenticateRequest] }, handle2faSetup);
+  fastify.get('/2fa/setup', { preHandler: [authenticateRequest, localOnly] }, handle2faSetup);
+  fastify.post('/2fa/setup', { preHandler: [authenticateRequest, localOnly] }, handle2faSetup);
 
   // 2FA: Confirm & Enable
-  fastify.post('/2fa/enable', { preHandler: [authenticateRequest] }, async (req, reply) => {
+  fastify.post('/2fa/enable', { preHandler: [authenticateRequest, localOnly] }, async (req, reply) => {
     const schema = z.object({
       code: z.string().optional(),
       totpCode: z.string().optional()
@@ -254,7 +259,7 @@ export async function authRoutes(fastify: FastifyInstance) {
   });
 
   // 2FA: Disable
-  fastify.post('/2fa/disable', { preHandler: [authenticateRequest] }, async (req, reply) => {
+  fastify.post('/2fa/disable', { preHandler: [authenticateRequest, localOnly] }, async (req, reply) => {
     const schema = z.object({
       password: z.string().min(1)
     });
@@ -276,7 +281,7 @@ export async function authRoutes(fastify: FastifyInstance) {
   });
 
   // Update password (requires current password and revokes all other sessions)
-  fastify.put('/password', { preHandler: [authenticateRequest] }, async (req, reply) => {
+  fastify.put('/password', { preHandler: [authenticateRequest, localOnly] }, async (req, reply) => {
     const bodySchema = z.object({
       currentPassword: z.string().min(1),
       newPassword: z.string().min(10, 'Le mot de passe doit contenir au moins 10 caractères'),

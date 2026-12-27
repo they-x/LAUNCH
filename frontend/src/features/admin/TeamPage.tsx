@@ -30,12 +30,12 @@ export function TeamPage() {
     <Page>
       <PageTitle title="Équipe" actions={<>
         <Chip active={!journal} onClick={() => setParams({})}>Comptes</Chip><Chip active={journal} onClick={() => setParams({ vue: 'journal' })}>Journal</Chip>
-        {!journal && <PillButton className="h-11 px-5 text-[14px]" onClick={() => void openDialog(close => <NewUser close={() => close(null)} />)}><Plus size={17} />Ajouter</PillButton>}
+        {!journal && !me.connect && <PillButton className="h-11 px-5 text-[14px]" onClick={() => void openDialog(close => <NewUser close={() => close(null)} />)}><Plus size={17} />Ajouter</PillButton>}
       </>} />
       <div className="mt-8">
         {journal ? <Journal /> : users.error ? <LoadFailed text={users.error.message} retry={() => void users.refetch()} /> : !users.data ? <Skeleton className="h-[240px] rounded-[10px]" /> : <>
           <ul className="glass divide-y divide-line rounded-[10px]">{users.data.map(user => <Row key={user.id} user={user} self={user.id === me.id} />)}</ul>
-          <p className="mt-4 text-[13px] text-muted">Avec CONNECT, une personne apparaît ici après sa première connexion, en lecture. Choisis ensuite son rôle et ses packs.</p>
+          <p className="mt-4 text-[13px] text-muted">{me.connect ? 'Les comptes viennent de CONNECT : donne l’accès à LAUNCH là-bas. La personne apparaît ici après sa première connexion, en lecture. Choisis ensuite son rôle et ses packs.' : 'Choisis le rôle de chaque personne, puis ses packs.'}</p>
         </>}
       </div>
     </Page>
@@ -43,10 +43,11 @@ export function TeamPage() {
 }
 
 function Row({ user, self }: { user: User; self: boolean }) {
+  const { data: me } = useMe();
   const items = (): MenuEntry[] => [
     !self && !(user.connect && user.role === 'admin') && { label: 'Rôle', items: (Object.keys(ROLES) as Role[]).filter(role => !user.connect || role !== 'admin').map(role => ({ label: ROLES[role].label, checked: user.role === role, onClick: async () => { await api('PUT', `/api/users/${user.id}`, { role }); await reload(); toast(`${nameOf(user)} : ${ROLES[role].label.toLowerCase()}.`); } })) },
     user.role === 'operator' && { label: 'Packs et droits…', onClick: () => openDialog(close => <Permissions user={user} close={() => close(null)} />) },
-    !user.connect && !self && { label: 'Changer le mot de passe…', onClick: () => openDialog(close => <Reset user={user} close={() => close(null)} />) },
+    !user.connect && !me?.connect && !self && { label: 'Changer le mot de passe…', onClick: () => openDialog(close => <Reset user={user} close={() => close(null)} />) },
     !self && 'sep',
     !self && { label: 'Supprimer…', danger: true, onClick: () => confirmDialog({ title: `Supprimer ${nameOf(user)}`, action: 'Supprimer', text: user.connect ? 'Le compte quitte LAUNCH avec ses accès SFTP. Pour l’empêcher de revenir, retire LAUNCH de son compte dans CONNECT.' : 'Le compte et ses accès SFTP sont effacés. Les packs restent.', run: async () => { await api('DELETE', `/api/users/${user.id}`); await reload(); } }) }
   ];
@@ -117,9 +118,9 @@ function Permissions({ user, close }: { user: User; close: () => void }) {
 interface Log { id: string; user_name: string | null; action: string; resource_type: string; details: Record<string, any> | null; ip_address: string | null; created_at: string }
 const ACTIONS: Record<string, string> = {
   publish: 'a publié', create: 'a créé', update: 'a modifié', delete: 'a supprimé', import: 'a importé dans', restore: 'a remis en ligne une version de', delete_version: 'a effacé des versions de',
-  password_change: 'a changé son mot de passe', enable_2fa: 'a activé la double vérification', disable_2fa: 'a désactivé la double vérification', sftp_password: 'a créé son mot de passe SFTP', sftp_password_removed: 'a supprimé son mot de passe SFTP',
+  password_change: 'a changé son mot de passe', enable_2fa: 'a activé la double vérification', disable_2fa: 'a désactivé la double vérification', sftp_code: 'a créé un mot de passe SFTP à usage unique', sftp_password: 'a créé son mot de passe SFTP', sftp_password_removed: 'a supprimé son mot de passe SFTP',
   sftp_key: 'a changé ses clés SSH', update_permissions: 'a changé les droits de', enable_launcher: 'a activé le launcher de', disable_launcher: 'a éteint le launcher de', update_launcher: 'a changé le launcher de',
-  build_launcher: 'a préparé un installeur pour', share_launcher: 'a partagé un installeur de', unshare_launcher: 'a retiré un installeur de', cleanup: 'a lancé un nettoyage', configure: 'a changé les adresses du serveur'
+  build_launcher: 'a préparé un installeur pour', share_launcher: 'a partagé un installeur de', unshare_launcher: 'a retiré un installeur de', change_owner: 'a changé le propriétaire de', cleanup: 'a lancé un nettoyage', configure: 'a changé les adresses du serveur'
 };
 /** Accord neutre : on ne connaît pas le genre de la personne */
 const verb = (action: string) => ({ login: 'connexion', logout: 'déconnexion', sftp_login: 'connexion SFTP' }[action] ?? ACTIONS[action] ?? action);
