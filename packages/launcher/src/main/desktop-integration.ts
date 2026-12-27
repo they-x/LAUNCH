@@ -48,12 +48,9 @@ function windowsIcon(identity: DesktopIdentity) {
   return file;
 }
 
-/** Linux finds the menu entry of a window, and so its icon, from the name of the program. */
+/** Linux finds the menu entry of a window, and so its icon, from this name. */
 export function nameProgram(identity: DesktopIdentity) {
-  if (process.platform !== 'linux') return;
-  // The data folder is named after the program too: it must not move.
-  app.setPath('userData', app.getPath('userData'));
-  app.setName(desktopId(identity));
+  if (process.platform === 'linux') app.setDesktopName(`${desktopId(identity)}.desktop`);
 }
 
 export function applyIdentity(window: BrowserWindow, identity: DesktopIdentity) {

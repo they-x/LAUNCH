@@ -364,7 +364,7 @@ Function un.Removed
   !insertmacro OpenPage
   !insertmacro Label 112 40 "$(RemovedTitle)" "${TEXT}" $TitleFont
   !insertmacro Label 158 44 "$(RemovedText)" "${SOFT}" $TextFont
-  !insertmacro Label 206 60 "$APPDATA\packpanel-desktop" "${TEXT}" $TextFont
+  !insertmacro Label 206 60 "%APPDATA%\packpanel-desktop" "${TEXT}" $TextFont
   !insertmacro Buttons "$(CloseButton)" "$(CancelButton)"
   GetDlgItem $0 $HWNDPARENT 2
   ShowWindow $0 ${SW_HIDE}

@@ -57,8 +57,7 @@ const xml = (value: string) => value.replace(/[&<>]/g, char => ({ '&': '&amp;', 
 async function buildAppImage(work: string, root: string, output: string, pack: Pack, art: PackArt) {
   await fs.promises.writeFile(path.join(root, 'AppRun'),
     '#!/bin/sh\nset -eu\nDIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n' +
-    // The window belongs to its menu entry, so the dock shows the pack's icon.
-    `export CHROME_DESKTOP=packpanel-${pack.id}.desktop\nexec "$DIR/electron" --class=packpanel-${pack.id} "$@"\n`, { mode: 0o755 });
+    `exec "$DIR/electron" "$@"\n`, { mode: 0o755 });
   await fs.promises.writeFile(path.join(root, 'packpanel.desktop'),
     `[Desktop Entry]\nName=${fileTitle(pack.title)}\nType=Application\nExec=AppRun\nIcon=packpanel\nStartupWMClass=packpanel-${pack.id}\nCategories=Game;\n`);
   await fs.promises.writeFile(path.join(root, 'packpanel.png'), await sharp(await appIcon(art)).resize(512).png({ compressionLevel: 9 }).toBuffer());
