@@ -4,6 +4,9 @@ import type { PackStatus, PackSummary } from '../main/player-state';
 import type { LauncherUpdateState } from '../main/launcher-updater';
 
 export interface PackPanelApi {
+  platform: string;
+  getShortcut: () => Promise<{ kind: 'desktop' | 'menu' | null; enabled: boolean }>;
+  setShortcut: (enabled: boolean) => Promise<{ kind: 'desktop' | 'menu' | null; enabled: boolean }>;
   getWindowState: () => Promise<{ maximized: boolean }>;
   windowControl: (action: 'minimize' | 'maximize' | 'close') => Promise<void>;
   onWindowState: (callback: (state: { maximized: boolean }) => void) => () => void;
@@ -41,6 +44,9 @@ export interface PackPanelApi {
 }
 
 const api: PackPanelApi = {
+  platform: process.platform,
+  getShortcut: () => ipcRenderer.invoke('launcher:getShortcut'),
+  setShortcut: enabled => ipcRenderer.invoke('launcher:setShortcut', enabled),
   getWindowState: () => ipcRenderer.invoke('launcher:getWindowState'),
   windowControl: action => ipcRenderer.invoke('launcher:windowControl', action),
   onWindowState: callback => {

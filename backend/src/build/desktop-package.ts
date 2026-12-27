@@ -1,15 +1,18 @@
 import fs from 'fs';
 import path from 'path';
 import { finished } from 'node:stream/promises';
-import { text } from 'node:stream/consumers';
+import { buffer, text } from 'node:stream/consumers';
+import sharp from 'sharp';
 import { openPromise } from 'yauzl';
 import { downloadArtifact } from '@electron/get';
 import { config, DATA_DIR } from '../config';
+import { appIcon, toIco } from './artwork';
+import { brandExecutable } from './windows-installer';
 import type { LauncherRuntime, NativeLauncherRuntime } from '@packpanel/protocol/launcher-update';
 
 export const ELECTRON_VERSION = '44.10.2';
 
-export async function appendDesktopRuntime(archive: any, target: 'windows' | 'linux' | 'macos', launcherConfig: unknown, signal: AbortSignal, runtime?: LauncherRuntime | NativeLauncherRuntime, arch: 'x64' | 'arm64' = 'x64'): Promise<void> {
+export async function appendDesktopRuntime(archive: any, target: 'windows' | 'linux' | 'macos', launcherConfig: unknown, signal: AbortSignal, runtime?: LauncherRuntime | NativeLauncherRuntime, arch: 'x64' | 'arm64' = 'x64', icon?: Buffer): Promise<void> {
   const platform = target === 'windows' ? 'win32' : target === 'macos' ? 'darwin' : 'linux';
   const runtimeZip = await downloadArtifact({
     version: ELECTRON_VERSION, artifactName: 'electron', platform, arch,
@@ -35,6 +38,9 @@ export async function appendDesktopRuntime(archive: any, target: 'windows' | 'li
       const stream = await zip.openReadStreamPromise(entry);
       if ((mode & 0xf000) === 0xa000) {
         archive.symlink(name, await text(stream));
+      } else if (name === 'windows/electron.exe') {
+        // Updates bring this program to every pack: it wears the LAUNCH icon. Setup gives it the pack's own.
+        archive.append(brandExecutable(await buffer(stream), await toIco(await appIcon({ accent: '#e52222' })), 'LAUNCH', '2.1.0'), { name, mode: mode || 0o644 });
       } else {
         const consumed = finished(stream, { cleanup: true, signal });
         archive.append(stream, { name, mode: mode || 0o644 });
@@ -47,6 +53,8 @@ export async function appendDesktopRuntime(archive: any, target: 'windows' | 'li
   }
   archive.append(JSON.stringify({ name: 'packpanel-desktop', version: '2.0.0', main: 'dist/main/index.js' }), { name: appRoot + 'package.json' });
   if (launcherConfig) archive.append(JSON.stringify(launcherConfig, null, 2), { name: appRoot + 'launcher-config.json' });
+  // The window and the shortcuts use it, on every system.
+  if (icon) archive.append(await sharp(icon).resize(512).png({ compressionLevel: 9 }).toBuffer(), { name: appRoot + 'launcher-icon.png' });
   if (runtime) archive.append(JSON.stringify(runtime), { name: appRoot + 'launcher-runtime.json' });
   archive.directory(path.join(launcherDir, 'dist'), appRoot + 'dist');
   for (const pkg of ['@packpanel/engine', '@packpanel/protocol', 'adm-zip', 'zod', 'yauzl', 'pend']) {

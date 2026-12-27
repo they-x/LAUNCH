@@ -6,7 +6,7 @@ import { config, DATA_DIR, getFilesBaseUrl } from '../config';
 import { appendDesktopRuntime } from './desktop-package';
 import { hashFile } from '../storage/hasher';
 import { JobQueue } from '../jobs/queue';
-import { buildWindowsInstaller } from './windows-installer';
+import { appIcon, loadPackArt } from './artwork';
 import { buildPlayerPackage, playerExtensions } from './player-package';
 import { nativeRuntimeForInstaller, runtimeForInstaller, writeNativeUpdateMetadata } from './runtime-release';
 import { launcherBranding } from './launcher-branding';
@@ -32,7 +32,7 @@ export interface BuildLauncherOptions {
   targetOs: 'windows' | 'linux' | 'macos' | 'macos-arm64' | 'all';
   userId?: string;
   instanceId: string;
-  artifactFormat?: 'zip' | 'installer' | 'native';
+  artifactFormat?: 'zip' | 'native';
 }
 
 export async function reserveLauncherBuild(options: BuildLauncherOptions, background: boolean) {
@@ -79,13 +79,12 @@ export async function buildLauncherArtifact(buildId: string, instanceId: string)
   const proj = buildRes.rows[0];
   if (!proj) return null;
   const { version, target_os: targetOs } = proj as { version: string; target_os: BuildLauncherOptions['targetOs'] };
-  const installer = targetOs === 'windows' && proj.artifact_format === 'installer';
   const native = targetOs !== 'all' && proj.artifact_format === 'native' ? targetOs : undefined;
-  const extension = native ? playerExtensions[native] : installer ? '-setup.exe' : '.zip';
+  const extension = native ? playerExtensions[native] : '.zip';
   const artifactFilename = `launcher-${proj.slug}-${targetOs}-v${version}-${buildId}${extension}`;
   const artifactPath = path.join(BUILDS_DIR, artifactFilename);
   const temporaryPath = artifactPath + '.part';
-  const runtimePath = installer || native ? temporaryPath + '.zip' : temporaryPath;
+  const runtimePath = native ? temporaryPath + '.zip' : temporaryPath;
   try {
     await fs.promises.mkdir(BUILDS_DIR, { recursive: true, mode: 0o755 });
     await query("UPDATE launcher_builds SET status = 'building', logs = $2 WHERE id = $1",
@@ -124,9 +123,11 @@ export async function buildLauncherArtifact(buildId: string, instanceId: string)
     };
 
     const nativeRuntime = native && native !== 'windows' ? await nativeRuntimeForInstaller(native, version) : undefined;
-    const archive = createZipArchive(installer || native ? { store: true } : { zlib: { level: 3 } });
+    const archive = createZipArchive(native ? { store: true } : { zlib: { level: 3 } });
     const output = fs.createWriteStream(runtimePath);
     const controller = new AbortController();
+    const art = await loadPackArt(proj);
+    const icon = await appIcon(art);
 
     archive.append(JSON.stringify(launcherConfig, null, 2), { name: 'packpanel-launcher.json' });
 
@@ -153,7 +154,7 @@ Lancement :
       await Promise.all([pipeline(archive, output), (async () => {
         for (const target of targets) {
           await query('UPDATE launcher_builds SET stage = $2 WHERE id = $1', [buildId, target]);
-          await appendDesktopRuntime(archive, target, launcherConfig, controller.signal, installer || native === 'windows' ? await runtimeForInstaller() : nativeRuntime, architecture);
+          await appendDesktopRuntime(archive, target, launcherConfig, controller.signal, native === 'windows' ? await runtimeForInstaller() : nativeRuntime, architecture, icon);
         }
         await query("UPDATE launcher_builds SET stage = 'archiving' WHERE id = $1", [buildId]);
         await archive.finalize();
@@ -165,17 +166,11 @@ Lancement :
       throw error;
     }
 
-    if (installer) {
-      await query("UPDATE launcher_builds SET stage = 'installer' WHERE id = $1", [buildId]);
-      await buildWindowsInstaller(runtimePath, temporaryPath, {
-        id: instanceId, slug: instRes.rows[0].slug, title: proj.title, version
-      });
-    }
     if (native) {
       await query("UPDATE launcher_builds SET stage = 'installer' WHERE id = $1", [buildId]);
       await buildPlayerPackage(runtimePath, temporaryPath, native === 'macos-arm64' ? 'macos' : native, {
-        id: instanceId, buildId, slug: instRes.rows[0].slug, title: proj.title, version
-      });
+        id: instanceId, slug: instRes.rows[0].slug, title: proj.title, version
+      }, art);
     }
     await query("UPDATE launcher_builds SET stage = 'verifying' WHERE id = $1", [buildId]);
     const { sizeBytes: artifactSize, sha256: artifactSha256 } = await hashFile(temporaryPath);

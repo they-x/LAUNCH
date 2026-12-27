@@ -1,0 +1,47 @@
+name: Installers
+
+# Builds a sample launcher and goes through its installation on a real Windows session.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'backend/src/build/**'
+      - 'packages/launcher/src/**'
+      - 'scripts/*installer*'
+      - '.github/workflows/installers.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --target worker -t launch-worker .
+      - run: docker run --rm -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/out:/out" launch-worker node scripts/build-sample-installers.cjs /out windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: out/launcher-windows.exe
+          compression-level: 0
+          retention-days: 3
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+      - run: ./scripts/test-windows-installer.ps1 launcher-windows.exe shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-screenshots
+          path: shots
+          retention-days: 14

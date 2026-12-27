@@ -1,14 +1,40 @@
 import { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import { DATA_DIR } from '../../config';
 import { query } from '../../db';
 import { launcherBranding } from '../../build/launcher-branding';
+import { appIcon, loadPackArt } from '../../build/artwork';
+import { fileTitle } from '../../build/player-package';
 import { NativeLauncherPlatformSchema } from '@packpanel/protocol/launcher-update';
+
+/** Icons are drawn once per set of images. */
+const icons = new Map<string, Promise<Buffer>>();
+export function packIcon(project: Parameters<typeof loadPackArt>[0]): Promise<Buffer> {
+  const key = [project.accent_color, project.icon_url, project.logo_url, project.background_url].join('|');
+  let icon = icons.get(key);
+  if (!icon) {
+    icon = loadPackArt(project).then(async art => sharp(await appIcon(art)).resize(512).png({ compressionLevel: 9 }).toBuffer());
+    icon.catch(() => icons.delete(key));
+    if (icons.size >= 50) icons.delete(icons.keys().next().value!);
+    icons.set(key, icon);
+  }
+  return icon;
+}
+
+const SYSTEM_NAMES: Record<string, string> = { windows: '-Setup', macos: '-Mac-Intel', 'macos-arm64': '-Mac' };
+/** What the player sees in the downloads folder: the pack's name, not our identifiers. */
+export function downloadName(title: string, platform: string, file: string) {
+  const name = fileTitle(title).normalize('NFKD').replace(/[^\w .-]/g, '').trim().replace(/\s+/g, '-') || 'Launcher';
+  return name + (SYSTEM_NAMES[platform] ?? '') + path.extname(file);
+}
 
 interface Archive {
   artifact_path: string | null;
   artifact_sha256: string | null;
+  title?: string;
+  target_os?: string;
 }
 
 export async function launcherArchivePath(file: string | null) {
@@ -46,7 +72,7 @@ export async function sendLauncherArchive(req: FastifyRequest, reply: FastifyRep
     reply.status(206).header('Content-Range', `bytes ${start}-${end}/${size}`);
   }
 
-  const filename = path.basename(file);
+  const filename = archive.title && archive.target_os ? downloadName(archive.title, archive.target_os, file) : path.basename(file);
   const mime = filename.endsWith('.zip') ? 'application/zip'
     : filename.endsWith('.dmg') ? 'application/x-apple-diskimage' : 'application/octet-stream';
   reply.header('Content-Disposition', `attachment; filename="${filename}"`)
@@ -83,6 +109,14 @@ export async function playerRoutes(server: FastifyInstance) {
       instanceName: project.instance_name,
       branding: launcherBranding(project)
     };
+  });
+
+  server.get<{ Params: { slug: string } }>('/play/:slug/icon', async (req, reply) => {
+    const { rows: [project] } = await query(
+      `SELECT p.accent_color, p.icon_url, p.logo_url, p.background_url FROM instances i JOIN launcher_projects p ON p.id = i.launcher_project_id
+       WHERE i.slug = $1 AND i.launcher_enabled AND EXISTS (SELECT 1 FROM releases r WHERE r.endpoint_id = i.endpoint_id AND r.is_active)`, [req.params.slug]);
+    if (!project) return reply.status(404).send({ error: 'Launcher indisponible' });
+    return reply.type('image/png').header('Cache-Control', 'public, max-age=300').send(await packIcon(project));
   });
 
   server.get<{ Params: { slug: string; platform: string } }>('/play/:slug/updates/:platform', async (req, reply) => {
@@ -146,7 +180,7 @@ export async function playerRoutes(server: FastifyInstance) {
     url: '/play/:slug/downloads/:buildId',
     async handler(req, reply) {
       const { slug, buildId } = req.params;
-      const result = await query(`SELECT b.artifact_path, b.artifact_sha256 ${sharedBuilds} AND b.id::text = $2`, [slug, buildId]);
+      const result = await query(`SELECT b.artifact_path, b.artifact_sha256, b.target_os, (SELECT title FROM launcher_projects WHERE id = b.launcher_project_id) AS title ${sharedBuilds} AND b.id::text = $2`, [slug, buildId]);
       if (!result.rows[0]) return reply.status(404).send({ error: 'Téléchargement indisponible' });
       return sendLauncherArchive(req, reply, result.rows[0]);
     }

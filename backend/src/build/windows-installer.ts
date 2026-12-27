@@ -1,53 +1,63 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
-import { openPromise } from 'yauzl';
+import { NtExecutable, NtExecutableResource, Data, Resource } from 'resedit';
+import { appIcon, PackArt, setupPanel, toIco } from './artwork';
 
 const run = promisify(execFile);
 
-export async function buildWindowsInstaller(
-  zipPath: string, outputPath: string, pack: { id: string; slug: string; title: string; version: string }
-): Promise<void> {
-  if (!/^[a-f0-9-]{36}$/.test(pack.id) || !/^[a-z0-9_-]{1,64}$/.test(pack.slug) || !/^\d+\.\d+\.\d+$/.test(pack.version)) {
-    throw new Error('Identifiant ou version de l’installateur invalide.');
+/** Gives a Windows program its own icon and name: Explorer, the taskbar and the Task Manager read them from the file. */
+export function brandExecutable(program: Buffer, icon: Buffer, title: string, version: string): Buffer {
+  const executable = NtExecutable.from(program, { ignoreCert: true });
+  const resources = NtExecutableResource.from(executable);
+  const [group] = Resource.IconGroupEntry.fromEntries(resources.entries);
+  Resource.IconGroupEntry.replaceIconsForResource(resources.entries, group?.id ?? 1, group?.lang ?? 1033, Data.IconFile.from(icon).icons.map(item => item.data));
+  const [info] = Resource.VersionInfo.fromEntries(resources.entries);
+  if (info) {
+    const [major, minor, patch] = version.split('.').map(Number);
+    info.setFileVersion(major, minor, patch, 0);
+    info.setProductVersion(major, minor, patch, 0);
+    for (const language of info.getAllLanguagesForStringValues()) info.setStringValues(language, {
+      ProductName: title, FileDescription: title, InternalName: title, OriginalFilename: 'PackPanel.exe', CompanyName: 'LAUNCH', LegalCopyright: 'LAUNCH'
+    });
+    info.outputToResourceEntries(resources.entries);
   }
-  const work = await fs.promises.mkdtemp(path.join(path.dirname(outputPath), '.installer-'));
-  try {
-    const root = path.join(work, 'application');
-    const zip = await openPromise(zipPath, { lazyEntries: true });
-    try {
-      for await (const entry of zip.eachEntry()) {
-        if (!entry.fileName.startsWith('windows/') || entry.fileName.endsWith('/')) continue;
-        const relative = entry.fileName.slice('windows/'.length);
-        if (relative === 'run-launcher.bat') continue;
-        const destination = path.resolve(root, relative === 'electron.exe' ? 'PackPanel.exe' : relative);
-        if (!destination.startsWith(root + path.sep) || (entry.externalFileAttributes >>> 16 & 0xf000) === 0xa000) {
-          throw new Error('Chemin invalide dans le runtime Windows');
-        }
-        await fs.promises.mkdir(path.dirname(destination), { recursive: true });
-        await pipeline(await zip.openReadStreamPromise(entry), fs.createWriteStream(destination));
-      }
-    } finally { zip.close(); }
+  resources.outputResource(executable);
+  return Buffer.from(executable.generate());
+}
 
-    // Keep branding text separate from NSIS preprocessor syntax.
-    const title = pack.title.replace(/[\u0000-\u001f\u007f$"'\\]/g, ' ').trim() || 'PackPanel';
-    const source = path.join(__dirname, '../../src/build');
-    await fs.promises.copyFile(path.join(source, 'windows-installer.nsi'), path.join(work, 'installer.nsi'));
-    await fs.promises.copyFile(path.join(source, 'windows-starter.nsi'), path.join(work, 'starter.nsi'));
-    try {
-      const options = { cwd: work, env: { ...process.env, LC_ALL: 'C.UTF-8' }, timeout: 300_000 };
-      await run('makensis', ['-V2', '-INPUTCHARSET', 'UTF8', `-DPACK_ID=${pack.id}`, 'starter.nsi'], options);
-      await run('makensis', [
-        '-V2', '-INPUTCHARSET', 'UTF8', `-DPACK_ID=${pack.id}`, `-DPACK_SLUG=${pack.slug}`,
-        `-DPACK_TITLE=${title}`, `-DPACK_VERSION=${pack.version}`, 'installer.nsi'
-      ], options);
-    } catch (error: any) {
-      throw new Error(`Échec de l’installateur Windows : ${error.stderr?.trim() || error.message}`, { cause: error });
-    }
-    await fs.promises.rename(path.join(work, 'PackPanelInstaller.exe'), outputPath);
-  } finally {
-    await fs.promises.rm(work, { recursive: true, force: true });
+async function folderSize(folder: string): Promise<number> {
+  let bytes = 0;
+  for (const entry of await fs.promises.readdir(folder, { withFileTypes: true, recursive: true })) {
+    if (entry.isFile()) bytes += (await fs.promises.stat(path.join(entry.parentPath, entry.name))).size;
   }
+  return bytes;
+}
+
+/** `work/application` holds the program. `title` is already safe for a file name. */
+export async function buildWindowsInstaller(work: string, outputPath: string, pack: { id: string; slug: string; title: string; version: string }, art: PackArt): Promise<void> {
+  const icon = await toIco(await appIcon(art));
+  const program = path.join(work, 'application', 'PackPanel.exe');
+  await fs.promises.writeFile(path.join(work, 'launcher.ico'), icon);
+  await fs.promises.writeFile(program, brandExecutable(await fs.promises.readFile(program), icon, pack.title, pack.version));
+  for (const scale of [1, 1.25, 1.5, 2]) await fs.promises.writeFile(path.join(work, `panel-${scale * 100}.bmp`), await setupPanel(art, scale));
+
+  const source = path.join(__dirname, '../../src/build');
+  await fs.promises.copyFile(path.join(source, 'windows-installer.nsi'), path.join(work, 'installer.nsi'));
+  await fs.promises.copyFile(path.join(source, 'windows-starter.nsi'), path.join(work, 'starter.nsi'));
+  const bytes = await folderSize(path.join(work, 'application'));
+  const [red, green, blue] = [1, 3, 5].map(at => art.accent.slice(at, at + 2));
+  // NSIS reads « $ » as the start of a variable and quotes as the end of a text.
+  const defines = Object.entries({
+    PACK_ID: pack.id, PACK_GUID: pack.id.toUpperCase(), PACK_SLUG: pack.slug, PACK_TITLE: pack.title.replace(/\$/g, '$$$$').replace(/[`']/g, '’'),
+    PACK_VERSION: pack.version, PACK_ACCENT: `0x${blue}${green}${red}`, PACK_SIZE: Math.round(bytes / 1e6), PACK_KILOBYTES: Math.round(bytes / 1024)
+  }).map(([name, value]) => `-D${name}=${value}`);
+  const options = { cwd: work, env: { ...process.env, LC_ALL: 'C.UTF-8' }, timeout: 600_000 };
+  for (const script of ['starter.nsi', 'installer.nsi']) {
+    await run('makensis', ['-V2', '-INPUTCHARSET', 'UTF8', ...defines, script], options).catch(error => {
+      throw new Error((error.stdout + error.stderr).trim() || error.message, { cause: error });
+    });
+  }
+  await fs.promises.rename(path.join(work, 'PackPanelInstaller.exe'), outputPath);
 }

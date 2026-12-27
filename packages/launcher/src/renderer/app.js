@@ -2,32 +2,33 @@ const api = window.packpanel;
 const el = id => document.getElementById(id);
 const translations = {
   fr: {
-    minimize: 'Réduire', maximize: 'Agrandir', restore: 'Restaurer', close: 'Fermer', yourSpace: 'VOTRE ESPACE', play: 'Jouer', settings: 'Paramètres', website: 'Communauté',
-    adventure: 'VOTRE PROCHAINE AVENTURE', heroDescription: 'Un monde à explorer.\nUne histoire à construire.', madeForYou: 'Votre communauté. Votre monde.',
-    readyTitle: 'L’aventure vous attend.', readyDescription: 'Choisissez votre pseudo, on s’occupe du reste.', nickname: 'VOTRE PSEUDO', nicknamePlaceholder: 'Pseudo Minecraft',
-    microsoft: 'Connexion Microsoft', stop: 'Arrêter', syncNote: 'Votre jeu se met à jour automatiquement avant chaque lancement.', makeItYours: 'À VOTRE FAÇON',
-    settingsDescription: 'Les bons réglages, pour votre façon de jouer.', memoryTitle: 'Mémoire du jeu', memoryDescription: 'Donnez à votre monde la place dont il a besoin.',
-    megabytes: 'Mo', gigabytes: 'Go', memoryHint: '4096 Mo = 4 Go. Votre ordinateur dispose de {total} Go de mémoire.', argumentsTitle: 'Arguments JVM supplémentaires',
-    argumentsDescription: 'Ils s’ajoutent aux réglages de l’instance. La mémoire se règle ci-dessus.', save: 'Enregistrer', saved: 'Paramètres enregistrés.',
-    filesTitle: 'Les fichiers de votre jeu', filesDescription: 'Mods, captures d’écran et sauvegardes : tout est ici.', logs: 'Journal du jeu', offline: 'MODE OFFLINE',
-    packTitle: 'Votre pack', checkPack: 'Rechercher une mise à jour', installPack: 'Préparer le pack', updatePack: 'Mettre à jour',
-    repairPack: 'Vérifier et réparer', prepared: 'Le pack est prêt à jouer.', releaseNotes: 'Notes de version',
+    serverTitle: 'Serveur', shortcutDesktop: 'Raccourci sur le Bureau', shortcutDesktopHint: 'Ouvre le launcher depuis le Bureau.', shortcutMenu: 'Dans le menu des applications', shortcutMenuHint: 'Range le launcher avec tes autres applications.', shortcutError: 'Le raccourci n’a pas pu être modifié.',
+    minimize: 'Réduire', maximize: 'Agrandir', restore: 'Restaurer', close: 'Fermer', play: 'Jouer', settings: 'Réglages', website: 'Site',
+    
+    nickname: 'Ton pseudo', nicknamePlaceholder: 'Pseudo Minecraft',
+    microsoft: 'Connexion Microsoft', stop: 'Arrêter', 
+    settingsDescription: 'Ils restent sur cet ordinateur.', memoryTitle: 'Mémoire du jeu', memoryDescription: 'Ajoutes-en si le jeu saccade ou se ferme tout seul.',
+    megabytes: 'Mo', gigabytes: 'Go', memoryHint: '4096 Mo = 4 Go. Ton ordinateur dispose de {total} Go de mémoire.', argumentsTitle: 'Arguments JVM supplémentaires',
+    argumentsDescription: 'Ils s’ajoutent aux réglages de l’instance. La mémoire se règle ci-dessus.', save: 'Enregistrer', saved: 'Réglages enregistrés.',
+    filesTitle: 'Les fichiers de ton jeu', filesDescription: 'Mods, captures d’écran et mondes : tout est ici.', logs: 'Journal du jeu', 
+    packTitle: 'Ton pack', checkPack: 'Chercher une mise à jour', installPack: 'Préparer le pack', updatePack: 'Mettre à jour',
+    repairPack: 'Vérifier et réparer', prepared: 'Le pack est prêt à jouer.', releaseNotes: 'Nouveautés',
     packChecking: 'Recherche de la dernière version…', packOffline: 'Impossible de vérifier la dernière version.',
     packNew: 'Prêt à installer.', packCurrent: 'Version à jour.', packUpdate: 'Une mise à jour est disponible.',
-    installedRelease: 'Installé {version}', availableRelease: 'Disponible {version}', copyAddress: 'Copier l’adresse du serveur',
+    installedRelease: 'Installé {version}', availableRelease: 'Disponible {version}', copyAddress: 'Copier',
     addressCopied: 'Adresse du serveur copiée.', openDiagnostics: 'Ouvrir le journal', copyLog: 'Copier le diagnostic',
     shareLogs: 'Envoyer le diagnostic de fin de partie aux administrateurs',
     backupTitle: 'Sauvegarde des options Minecraft', backupEnable: 'Activer la sauvegarde', backupCopy: 'Copier ma clé',
-    backupDescription: 'Vos options sont chiffrées et sauvegardées à la fermeture du jeu. Gardez votre clé pour les retrouver sur un autre poste.',
+    backupDescription: 'Tes options sont chiffrées et sauvegardées à la fermeture du jeu. Garde ta clé pour les retrouver sur un autre poste.',
     backupRestoreHint: 'La clé restaure la sauvegarde et remplace les options locales au prochain lancement.', backupRestore: 'Utiliser cette clé',
-    backupKeyCopied: 'Clé copiée. Gardez-la dans un endroit sûr.', backupRestored: 'La sauvegarde sera restaurée au prochain lancement.',
-    backupFailed: 'Sauvegarde indisponible ou clé invalide. Vérifiez la clé et réessayez.',
-    backupSyncFailed: 'Les options n’ont pas été synchronisées. Vérifiez votre connexion. Pour récupérer la copie distante, réimportez votre clé.',
-    logPrivacy: 'Relisez le journal avant de le transmettre. Il peut contenir des messages de jeu.',
+    backupKeyCopied: 'Clé copiée. Garde-la dans un endroit sûr.', backupRestored: 'La sauvegarde sera restaurée au prochain lancement.',
+    backupFailed: 'Sauvegarde indisponible ou clé invalide. Vérifie la clé et réessaie.',
+    backupSyncFailed: 'Les options n’ont pas été synchronisées. Vérifie ton connexion. Pour récupérer la copie distante, réimporte ta clé.',
+    logPrivacy: 'Relis le journal avant de le transmettre. Il peut contenir des messages de jeu.',
     logCopied: 'Diagnostic copié.', logEmpty: 'Aucun diagnostic disponible.',
-    optionalTitle: 'Fichiers facultatifs', optionalHint: 'Vos choix s’appliqueront lors de la prochaine préparation ou du prochain lancement.',
+    optionalTitle: 'Fichiers facultatifs', optionalHint: 'Tes choix s’appliqueront lors de la prochaine préparation ou du prochain lancement.',
     ready: 'Prêt à jouer.', preparing: 'Préparation…', runningButton: 'Jeu en cours', stopping: 'Arrêt en cours…', cancelling: 'Annulation après l’étape en cours…', cancel: 'Annuler le lancement', stopped: 'Minecraft est arrêté.',
-    stopUnavailable: 'Fermez Minecraft depuis sa fenêtre ou réessayez quand le jeu répond.',
+    stopUnavailable: 'Ferme Minecraft depuis sa fenêtre ou réessaie quand le jeu répond.',
     programUpdateTitle: 'Mise à jour du launcher', programUpdateApply: 'Redémarrer et mettre à jour',
     programUpdateDownload: 'Téléchargement · {percent} %', programUpdateReady: 'La mise à jour est prête.',
     programUpdateBusy: 'Disponible dès la fermeture de Minecraft.', programUpdateFailed: 'Mise à jour indisponible. Le launcher actuel reste utilisable.',
@@ -35,24 +36,25 @@ const translations = {
     resolving_version: 'Vérification de Minecraft et du modloader…', syncing_files: 'Mise à jour des fichiers du jeu…', checking_java: 'Vérification de Java…',
     downloading_java: 'Téléchargement de Java…', downloading_assets: 'Préparation des fichiers Minecraft…', launching: 'Démarrage de Minecraft…', running: 'Minecraft est en cours d’exécution.',
     downloadingFile: 'Téléchargement : {file}', assets: 'Textures et sons {count}', libraries: 'Bibliothèques {count}',
-    crash: 'Le jeu s’est arrêté avec une erreur ({code}). Consultez le journal dans les paramètres.', nicknameError: 'Choisissez un pseudo de 3 à 16 caractères : lettres, chiffres et tiret bas.',
-    memoryError: 'Choisissez une allocation mémoire valide, entre 1024 Mo et la mémoire disponible.', argumentError: 'Vérifiez les guillemets de vos arguments JVM.',
-    genericError: 'Une erreur est survenue. Consultez le journal dans les paramètres.', manifestError: 'Impossible de charger la version publiée. Vérifiez votre connexion ou contactez la personne qui gère le pack.', missingInstance: 'Aucune instance configurée.', device: 'Ouvrez {url} et saisissez le code {code}.'
+    crash: 'Le jeu s’est arrêté avec une erreur ({code}). Consulte le journal dans les réglages.', nicknameError: 'Choisis un pseudo de 3 à 16 caractères : lettres, chiffres et tiret bas.',
+    memoryError: 'Choisis une allocation mémoire valide, entre 1024 Mo et la mémoire disponible.', argumentError: 'Vérifie les guillemets de tes arguments JVM.',
+    genericError: 'Une erreur est survenue. Consulte le journal dans les réglages.', manifestError: 'Impossible de charger la version publiée. Vérifie ton connexion ou contacte la personne qui gère le pack.', missingInstance: 'Aucune instance configurée.', device: 'Ouvre {url} et saisis le code {code}.'
   },
   en: {
-    minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close', yourSpace: 'YOUR SPACE', play: 'Play', settings: 'Settings', website: 'Community',
-    adventure: 'YOUR NEXT ADVENTURE', heroDescription: 'A world to explore.\nA story to build.', madeForYou: 'Your community. Your world.',
-    readyTitle: 'Your adventure awaits.', readyDescription: 'Choose your nickname. We’ll take care of the rest.', nickname: 'YOUR NICKNAME', nicknamePlaceholder: 'Minecraft nickname',
-    microsoft: 'Sign in with Microsoft', stop: 'Stop game', syncNote: 'Your game updates automatically before every launch.', makeItYours: 'MAKE IT YOURS',
-    settingsDescription: 'The right settings for the way you play.', memoryTitle: 'Game memory', memoryDescription: 'Give your world the room it needs.',
+    serverTitle: 'Server', shortcutDesktop: 'Desktop shortcut', shortcutDesktopHint: 'Opens the launcher from your desktop.', shortcutMenu: 'In the applications menu', shortcutMenuHint: 'Lists the launcher with your other applications.', shortcutError: 'The shortcut could not be changed.',
+    minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close', play: 'Play', settings: 'Settings', website: 'Website',
+    
+    nickname: 'Your nickname', nicknamePlaceholder: 'Minecraft nickname',
+    microsoft: 'Sign in with Microsoft', stop: 'Stop game', 
+    settingsDescription: 'They stay on this computer.', memoryTitle: 'Game memory', memoryDescription: 'Add some if the game stutters or closes on its own.',
     megabytes: 'MB', gigabytes: 'GB', memoryHint: '4096 MB = 4 GB. Your computer has {total} GB of memory.', argumentsTitle: 'Additional JVM arguments',
     argumentsDescription: 'These are added to the instance settings. Adjust memory above.', save: 'Save settings', saved: 'Settings saved.',
-    filesTitle: 'Your game files', filesDescription: 'Mods, screenshots and saves: everything is here.', logs: 'Game log', offline: 'OFFLINE MODE',
+    filesTitle: 'Your game files', filesDescription: 'Mods, screenshots and saves: everything is here.', logs: 'Game log', 
     packTitle: 'Your pack', checkPack: 'Check for updates', installPack: 'Prepare pack', updatePack: 'Update pack',
-    repairPack: 'Check and repair', prepared: 'The pack is ready to play.', releaseNotes: 'Release notes',
+    repairPack: 'Check and repair', prepared: 'The pack is ready to play.', releaseNotes: 'What’s new',
     packChecking: 'Checking the latest release…', packOffline: 'Could not check the latest release.',
     packNew: 'Ready to install.', packCurrent: 'Up to date.', packUpdate: 'An update is available.',
-    installedRelease: 'Installed {version}', availableRelease: 'Available {version}', copyAddress: 'Copy server address',
+    installedRelease: 'Installed {version}', availableRelease: 'Available {version}', copyAddress: 'Copy',
     addressCopied: 'Server address copied.', openDiagnostics: 'Open game log', copyLog: 'Copy diagnostics',
     shareLogs: 'Send end-of-session diagnostics to administrators',
     backupTitle: 'Back up Minecraft options', backupEnable: 'Enable backup', backupCopy: 'Copy my recovery key',
@@ -144,6 +146,7 @@ el('program-update-apply').onclick = async () => {
   finally { applyingProgramUpdate = false; updateButtons(); }
 };
 const releaseKey = pack => pack?.releaseId || pack?.updatedAt;
+const LOADERS = { neoforge: 'NeoForge', forge: 'Forge', fabric: 'Fabric', quilt: 'Quilt', vanilla: 'Vanilla' };
 function renderPack() {
   const { installed, latest } = packStatus;
   const display = latest || installed;
@@ -151,7 +154,7 @@ function renderPack() {
   el('pack-state').textContent = t(checkingPack ? 'packChecking' : !latest ? 'packOffline' :
     !installed ? 'packNew' : updateAvailable ? 'packUpdate' : 'packCurrent');
   el('pack-version').textContent = [
-    display && `Minecraft ${display.minecraftVersion} · ${display.loader}`,
+    display && `Minecraft ${display.minecraftVersion} · ${LOADERS[display.loader] || display.loader}`,
     installed?.releaseId && t('installedRelease', { version: installed.releaseId }),
     latest?.releaseId && (!installed || updateAvailable) && t('availableRelease', { version: latest.releaseId })
   ].filter(Boolean).join(' · ');
@@ -220,7 +223,7 @@ function setLanguage(value) {
   if (saved) el('settings-status').textContent = t('saved');
   el('log-copy-status').textContent = logCopyStatus ? t(logCopyStatus) : '';
   if (progressEvent && busy) renderProgress(progressEvent); else status(statusKey, statusVariables, statusError);
-  updateMemory(); updateButtons();
+  updateMemory(); updateButtons(); renderShortcut();
 }
 el('language-fr').onclick = () => setLanguage('fr'); el('language-en').onclick = () => setLanguage('en');
 for (const name of ['minimize', 'maximize', 'close']) el('window-' + name).onclick = () => action(() => api.windowControl(name));
@@ -231,6 +234,12 @@ function windowState(state) {
 }
 api.onWindowState(windowState); api.getWindowState().then(windowState).catch(error => log(error.message));
 const values = () => ({ ramMb: Number(el('ram').value), customJvmArgs: el('jvm-args').value.trim() });
+function setAccent(color) {
+  document.documentElement.style.setProperty('--accent', color);
+  // Black or white text, whichever reads better on this colour.
+  const [r, g, b] = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16) / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+  document.documentElement.style.setProperty('--accent-ink', .2126 * r + .7152 * g + .0722 * b > .3 ? '#0a0a0b' : '#fff');
+}
 async function action(fn) {
   try { await fn(); } catch (error) {
     log(error.message);
@@ -244,10 +253,11 @@ async function action(fn) {
 function tab(showSettings) {
   el('home-panel').hidden = showSettings; el('settings-panel').hidden = !showSettings;
   el('home-tab').classList.toggle('selected', !showSettings); el('settings-tab').classList.toggle('selected', showSettings);
+  document.body.dataset.tab = showSettings ? 'settings' : 'home';
   el('home-tab').setAttribute('aria-pressed', String(!showSettings)); el('settings-tab').setAttribute('aria-pressed', String(showSettings));
 }
 el('home-tab').onclick = () => tab(false);
-el('settings-tab').onclick = () => { tab(true); void refreshCloud(); };
+el('settings-tab').onclick = () => { tab(true); void refreshCloud(); void refreshShortcut().catch(error => log(error.message)); };
 function renderCloud() {
   el('share-game-logs').hidden = !cloudSettings?.available;
   if (cloudSettings) el('share-logs').checked = cloudSettings.shareLogs;
@@ -307,6 +317,21 @@ api.onCloudIssue(() => { backupWarning = true; renderCloud(); });
 el('ram').oninput = updateMemory;
 el('ram-range').oninput = () => { el('ram').value = el('ram-range').value; updateMemory(); };
 el('settings-form').onsubmit = event => { event.preventDefault(); action(async () => { await api.saveSettings(values()); saved = true; el('settings-status').textContent = t('saved'); }); };
+let shortcut = { kind: null, enabled: false };
+function renderShortcut() {
+  el('shortcut-card').hidden = !shortcut.kind;
+  if (!shortcut.kind) return;
+  const name = shortcut.kind === 'desktop' ? 'shortcutDesktop' : 'shortcutMenu';
+  el('shortcut-title').textContent = t(name);
+  el('shortcut-hint').textContent = t(name + 'Hint');
+  el('shortcut').checked = shortcut.enabled;
+}
+async function refreshShortcut() { shortcut = await api.getShortcut(); renderShortcut(); }
+el('shortcut').onchange = async event => {
+  try { shortcut = await api.setShortcut(event.currentTarget.checked); }
+  catch (error) { log(error.message); status('shortcutError', {}, true); }
+  renderShortcut();
+};
 el('open-folder').onclick = () => action(() => api.openGameDirectory());
 el('troubleshoot').onclick = () => {
   tab(true);
@@ -381,22 +406,28 @@ api.onProgress(event => {
 api.onPackReady(pack => { packStatus = { installed: pack, latest: pack }; renderPack(); });
 api.onLog(log);
 api.onCrash(crash => { endWork(); status('crash', { code: crash.exitCode }, true); });
+document.body.dataset.platform = api.platform;
 setLanguage(language);
 action(async () => {
   config = await api.getConfig(); settings = await api.getSettings();
   document.title = config.branding.title; el('title').textContent = config.branding.title; el('window-title').textContent = config.branding.title;
   const instance = config.instances.find(instance => instance.isDefault) || config.instances[0];
   if (!instance) throw new Error(t('missingInstance'));
-  el('instance-name').textContent = instance.name;
-  if (/^#[0-9a-f]{6}$/i.test(config.branding.accentColor)) document.documentElement.style.setProperty('--accent', config.branding.accentColor);
+  el('instance-name').textContent = instance.name; el('instance-name').hidden = instance.name === config.branding.title;
+  if (/^#[0-9a-f]{6}$/i.test(config.branding.accentColor)) setAccent(config.branding.accentColor);
   if (config.branding.logoUrl && /^https?:/.test(config.branding.logoUrl)) {
-    el('logo').onload = () => { el('logo').hidden = false; el('default-logo').setAttribute('hidden', ''); };
+    el('logo').onload = () => {
+      // A wide logo already says the name. A square one sits above it.
+      const wide = el('logo').naturalWidth / el('logo').naturalHeight > 1.6;
+      el('logo').className = wide ? 'wide' : 'square';
+      el('title').classList.toggle('visually-hidden', wide);
+      el('logo').hidden = false;
+    };
     el('logo').src = config.branding.logoUrl;
   }
   if (config.branding.backgroundUrl && /^https?:/.test(config.branding.backgroundUrl)) { el('custom-background').style.backgroundImage = 'url(' + JSON.stringify(config.branding.backgroundUrl) + ')'; el('custom-background').hidden = false; }
   el('ram').value = settings.ramMb; el('ram').max = settings.maximumMemoryMb; el('ram-range').max = settings.maximumMemoryMb; el('jvm-args').value = settings.customJvmArgs;
   el('microsoft').hidden = !config.auth.microsoft; el('username-field').hidden = !config.auth.offline;
-  if (!config.auth.offline) el('status-mode').hidden = true;
   for (const [id, url] of [['discord', config.branding.discordUrl], ['website', config.branding.websiteUrl]]) if (url && /^https?:\/\//.test(url)) { el(id).href = url; el(id).hidden = false; }
   await refreshCloud();
   el('logs').textContent = await api.getLastLog();

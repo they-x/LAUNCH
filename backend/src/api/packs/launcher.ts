@@ -11,7 +11,7 @@ import { getObjectPath, storeBufferInCas } from '../../storage/cas';
 import { hashBuffer } from '../../storage/hasher';
 import { PackError } from '../../packs/tree';
 import { firstInstance } from '../../packs/settings';
-import { launcherArchivePath, sendLauncherArchive } from '../routes/player';
+import { launcherArchivePath, packIcon, sendLauncherArchive } from '../routes/player';
 import { Need, Pack, packOf, parseInput } from './access';
 
 export function imageMime(buffer: Buffer) {
@@ -73,6 +73,13 @@ export async function launcherRoutes(server: FastifyInstance) {
   server.get('/:id/launcher', async req => {
     const { pack, instance } = await open(req, 'read', false);
     return describe(pack, instance);
+  });
+
+  /** The application icon as players will see it, drawn from the pack's images. */
+  server.get('/:id/launcher/app-icon', async (req, reply) => {
+    const { instance } = await open(req);
+    const { rows: [project] } = await query('SELECT accent_color, icon_url, logo_url, background_url FROM launcher_projects WHERE id = $1', [instance.launcher_project_id]);
+    return reply.type('image/png').header('Cache-Control', 'private, no-cache').send(await packIcon(project));
   });
 
   server.put('/:id/launcher/enabled', async req => {
@@ -186,7 +193,7 @@ export async function launcherRoutes(server: FastifyInstance) {
     handler: async (req, reply) => {
       const { instance } = await open(req);
       const { rows: [build] } = await query(
-        `SELECT artifact_path, artifact_sha256 FROM launcher_builds WHERE id::text = $1 AND status = 'completed' AND launcher_project_id = $2 AND (instance_id = $3 OR instance_id IS NULL)`,
+        `SELECT artifact_path, artifact_sha256, target_os, (SELECT title FROM launcher_projects WHERE id = launcher_project_id) AS title FROM launcher_builds WHERE id::text = $1 AND status = 'completed' AND launcher_project_id = $2 AND (instance_id = $3 OR instance_id IS NULL)`,
         [(req.params as { build: string }).build, instance.launcher_project_id, instance.id]);
       if (!build) throw new PackError('Installeur introuvable', 404);
       return sendLauncherArchive(req, reply, build);

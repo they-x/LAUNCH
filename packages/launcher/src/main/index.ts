@@ -16,6 +16,7 @@ import {
 import { PlayerCloud } from './player-cloud';
 import { packSummarySchema, redactDiagnostics, summarizePack } from './player-state';
 import { downloadLauncherUpgrade, installLauncherUpgrade, installedWindowsRoot, type LauncherUpdateState } from './launcher-updater';
+import { applyIdentity, maintainMenuEntry, refreshIcon, setShortcut, shortcutState, type DesktopIdentity } from './desktop-integration';
 import { confirmNativeUpgrade, downloadNativeUpgrade, installNativeUpgrade } from './native-upgrade';
 
 let mainWindow: BrowserWindow | null = null;
@@ -65,6 +66,18 @@ function readPlayerFile(name: string) {
   try { return fs.readFileSync(path.join(playerDirectory(), name), 'utf8'); }
   catch { return ''; }
 }
+function identity(title?: string): DesktopIdentity {
+  let known = title;
+  try { known ??= LauncherPresentationSchema.parse(JSON.parse(readPlayerFile('launcher-presentation.json'))).branding.title; }
+  catch { /* The title given at installation is used until the first connection. */ }
+  return { instanceId: configuredInstance().id, title: known ?? loadLauncherConfig().branding.title, playerDirectory: playerDirectory() };
+}
+function dressWindow(title?: string) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  try { applyIdentity(mainWindow, identity(title)); }
+  catch (error) { console.warn('Could not apply the launcher icon', error); }
+}
+
 const optionalChoicesSchema = z.record(z.boolean());
 function readOptionalChoices(): Record<string, boolean> {
   try { return optionalChoicesSchema.parse(JSON.parse(readPlayerFile('optional-files.json'))); }
@@ -164,12 +177,13 @@ function createWindow() {
   const preloadPath = path.join(__dirname, '../preload/index.js');
 
   mainWindow = new BrowserWindow({
-    width: 1080,
+    width: 1120,
     height: 720,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: '#101114',
-    frame: false,
+    backgroundColor: '#0a0a0b',
+    // macOS keeps its own window buttons. Elsewhere the page draws them.
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 18, y: 16 } } : { frame: false }),
     show: false,
     webPreferences: {
       contextIsolation: true,
@@ -178,6 +192,7 @@ function createWindow() {
       preload: preloadPath
     }
   });
+  dressWindow();
   mainWindow.once('ready-to-show', () => {
     const nativeToken = app.commandLine.getSwitchValue('packpanel-native-health');
     if (nativeToken) {
@@ -218,19 +233,7 @@ function createWindow() {
     if (fs.existsSync(htmlPath)) {
       mainWindow.loadFile(htmlPath);
     } else {
-      // Fallback html
-      mainWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(`
-        <!DOCTYPE html>
-        <html>
-        <head><title>PackPanel Launcher</title></head>
-        <body style="background:#0f172a;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
-          <div style="text-align:center;">
-            <h1>PackPanel Launcher</h1>
-            <p>Moteur PackPanel V2 initialisé avec succès.</p>
-          </div>
-        </body>
-        </html>
-      `)}`);
+      throw new Error('Launcher page missing');
     }
   }
 
@@ -275,6 +278,11 @@ ipcMain.handle('launcher:getConfig', async () => {
     catch { /* There may be no cached presentation yet. */ }
   }
   if (!presentation) return config;
+  const title = presentation.branding.title;
+  dressWindow(title);
+  void refreshIcon(identity(title), new URL(`/play-api/${encodeURIComponent(instance.slug)}/icon`, instance.manifestUrl).href)
+    .then(changed => { if (changed) dressWindow(title); })
+    .catch(() => { /* The current icon stays. */ });
 
   return {
     ...config,
@@ -294,6 +302,11 @@ ipcMain.handle('launcher:saveSettings', async (_event: any, settings: unknown) =
   fs.writeFileSync(temporary, JSON.stringify(parsed), { mode: 0o600 });
   fs.renameSync(temporary, settingsPath);
   return parsed;
+});
+ipcMain.handle('launcher:getShortcut', () => shortcutState(identity()));
+ipcMain.handle('launcher:setShortcut', (_event, value: unknown) => {
+  setShortcut(identity(), z.boolean().parse(value));
+  return shortcutState(identity());
 });
 ipcMain.handle('launcher:openGameDirectory', async () => {
   const directory = instanceDirectory();
@@ -494,7 +507,12 @@ ipcMain.handle('launcher:applyProgramUpdate', async () => {
 
 // App lifecycle
 app.whenReady().then(() => {
-  Menu.setApplicationMenu(null);
+  // Without this menu, copy and paste do nothing on macOS.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null);
+  try {
+    if (process.platform === 'win32') app.setAppUserModelId(`com.packpanel.launcher.${configuredInstance().id}`);
+    maintainMenuEntry(identity());
+  } catch (error) { console.warn('Could not set up the shortcuts', error); }
   createWindow();
 
   app.on('activate', () => {

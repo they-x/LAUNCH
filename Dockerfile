@@ -38,7 +38,7 @@ EXPOSE 3000 2222
 CMD ["node", "dist/api/server.js"]
 
 FROM runtime AS worker
-RUN apt-get update && apt-get install -y --no-install-recommends nsis wixl squashfs-tools && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends nsis squashfs-tools && rm -rf /var/lib/apt/lists/*
 COPY --from=dmg-tool /packpanel-dmg /usr/local/bin/packpanel-dmg
 ADD https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 /usr/local/share/packpanel/appimage-runtime
 ADD https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz /tmp/rcodesign-amd64.tar.gz

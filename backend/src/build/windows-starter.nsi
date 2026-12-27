@@ -1,14 +1,16 @@
+; The program behind the shortcuts. It finishes or undoes an interrupted update, then opens the launcher.
 Unicode true
+ManifestDPIAware true
 RequestExecutionLevel user
 SilentInstall silent
-Name "PackPanel"
-!ifdef BUILD_ID
-  CRCCheck force
-  SetCompressor /SOLID lzma
-  OutFile "PackPanel.exe"
-!else
-  OutFile "PackPanelStart.exe"
-!endif
+Name "${PACK_TITLE}"
+Icon "launcher.ico"
+OutFile "PackPanelStart.exe"
+VIProductVersion "${PACK_VERSION}.0"
+VIAddVersionKey "ProductName" "${PACK_TITLE}"
+VIAddVersionKey "FileDescription" "${PACK_TITLE}"
+VIAddVersionKey "FileVersion" "${PACK_VERSION}"
+VIAddVersionKey "LegalCopyright" "LAUNCH"
 
 !include "LogicLib.nsh"
 
@@ -20,23 +22,7 @@ Section
     Quit
   ${EndIf}
 
-!ifdef BUILD_ID
-  StrCpy $2 "$LOCALAPPDATA\PackPanel\Runtime\${PACK_ID}\${BUILD_ID}"
-  ${IfNot} ${FileExists} "$2\ready"
-    RMDir /r "$2\app"
-    ClearErrors
-    SetOutPath "$2\app"
-    File /r "application/*"
-    IfErrors failed
-    ClearErrors
-    FileOpen $3 "$2\ready" w
-    IfErrors failed
-    FileClose $3
-  ${EndIf}
-!else
   StrCpy $2 "$EXEDIR"
-!endif
-
   ${If} ${FileExists} "$2\upgrade.pending"
   ${AndIf} ${FileExists} "$2\previous\PackPanel.exe"
     ${If} ${FileExists} "$2\app\PackPanel.exe"
@@ -64,10 +50,4 @@ Section
     Exec '"$2\previous\PackPanel.exe"'
   ${EndIf}
   Quit
-
-!ifdef BUILD_ID
-  failed:
-    MessageBox MB_ICONSTOP "PackPanel could not start. Close the launcher and try reinstalling it." /SD IDOK
-    SetErrorLevel 1
-!endif
 SectionEnd
