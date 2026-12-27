@@ -16,7 +16,7 @@ nav{font-weight:560;font-size:15px;gap:32px}
 .eyebrow,.tag,.steps,code,.status,.note,pre{font-family:var(--mono)}
 .eyebrow,.tag,.steps{font-size:12px;letter-spacing:1px;color:#c7c7ce}
 i{border-radius:50%;background:var(--red);width:10px;height:10px;display:inline-block;margin-right:8px}
-h1,h2{font-size:clamp(48px,5.75vw,81px);line-height:1.015;letter-spacing:-.066em;margin:28px 0 24px;font-weight:805}
+h1,h2{font-size:clamp(48px,5.75vw,81px);line-height:1.015;letter-spacing:-.032em;word-spacing:.025em;margin:28px 0 24px;font-weight:775}
 h1 span,h2 span{color:var(--red)}h2{font-size:clamp(37px,4vw,56px)}
 .pitch{line-height:1.56;color:#c2c2c8;max-width:29em;font-size:clamp(17px,1.52vw,21px);margin-bottom:32px}
 .ctas{gap:25px;flex-wrap:wrap}
@@ -34,7 +34,7 @@ h1 span,h2 span{color:var(--red)}h2{font-size:clamp(37px,4vw,56px)}
 .file{border:1px solid var(--stroke);border-radius:9px;background:#18181c;padding:15px 18px}
 code,.status{font-size:13px}.status{color:#ff8383}#draft{margin:8px 0 0;color:#dddde0}
 .live{margin:22px 0 14px}.live b{border-radius:5px;color:#fff;background:#303034;padding:2px 9px;font:14px var(--mono)}
-#message{font-size:clamp(21px,2.1vw,30px);font-weight:665;letter-spacing:-.04em;margin:6px 0 4px;line-height:1.25}
+#message{font-size:clamp(21px,2.1vw,30px);font-weight:665;letter-spacing:-.025em;margin:6px 0 4px;line-height:1.25}
 .live small{display:flex;align-items:center;gap:7px;color:#bebec6;font-size:13px}
 #explain{min-height:3em;font-size:15px;line-height:1.5;color:#e3e3e6;margin:20px 0 0}
 .controls{gap:10px}button{background:#c91d1d;color:white}button:hover{background:#e32525}#action{flex:1}
@@ -63,7 +63,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #ff
 @media(max-width:530px){
   .brand{gap:6px}.brand img+img{width:110px}.brand img:first-child{width:27px}nav a:nth-child(2){display:none}
   nav{gap:14px}.source{padding:7px 10px}.note{font-size:11px;line-height:1.7}
-  h1{margin-top:20px;margin-bottom:18px;font-size:11.2vw}.intro{padding-top:32px}
+  h1{margin-top:20px;margin-bottom:18px;font-size:10.85vw}.intro{padding-top:32px}
   .ctas{gap:16px}.primary{padding:0 14px;min-height:47px}.plain,.primary{font-size:14px}
   .box{padding:18px 16px}.steps,.tag{font-size:10px}.file{padding:12px}.pack{font-size:19px;gap:8px}
   code,.status{font-size:11px}.eyebrow{font-size:11px}.live small{font-size:12px}
