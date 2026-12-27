@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.0 — 2026-12-27
+
+- Gave every installer the look of its pack: icon, colors and images come from **Launcher → Apparence**. A pack without an icon gets one drawn from its logo or color.
+- Replaced the Windows `.msi` with a setup window that adds desktop and Start menu shortcuts, opens the game and removes the older `.msi`. Game files stay in place.
+- Dressed the macOS disk window and named the application after the pack.
+- Added Linux integration: applications menu entry, window icon and a stable copy in `~/Applications`.
+- Added Steam and Steam Deck support. On SteamOS the launcher joins the library with its cover, banner, hero, logo and icon. It opens full screen in Gaming Mode and follows a gamepad.
+- Redesigned the launcher window.
+
 ## 3.0.0 — 2026-12-27
 
 PackPanel is now **LAUNCH**, part of they-x.

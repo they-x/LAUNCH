@@ -338,6 +338,7 @@ function renderShortcuts() {
       catch (error) { log(error.message); failure = /STEAM_OPEN/.test(error.message) ? 'steamOpen' : /STEAM/.test(error.message) ? 'steamFailed' : 'shortcutError'; }
       shortcutBusy = '';
       renderShortcuts();
+      el('shortcuts').querySelector(`[data-kind=${kind}]`)?.focus();
       if (failure) {
         const message = document.createElement('small'); message.className = 'error'; message.setAttribute('role', 'alert'); message.textContent = t(failure);
         el('shortcuts').querySelector(`[data-kind=${kind}]`).previousElementSibling.append(message);
@@ -461,26 +462,30 @@ const reachable = () => [...document.querySelectorAll('button, a[href], input, t
 function moveFocus(x, y) {
   const current = document.activeElement;
   const nodes = reachable();
-  if (!nodes.includes(current)) { (el('settings-panel').hidden && !el('play').disabled ? el('play') : nodes[0])?.focus(); return; }
-  const box = node => { const r = node.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
-  const from = box(current);
+  const inSettings = !el('settings-panel').hidden;
+  if (!nodes.includes(current)) { (inSettings ? nodes.find(node => el('settings-panel').contains(node)) : el('play').disabled ? nodes[0] : el('play'))?.focus(); return; }
+  const from = current.getBoundingClientRect();
+  const gap = (start, end, otherStart, otherEnd) => Math.max(0, otherStart - end, start - otherEnd);
   let best, score = Infinity;
   for (const node of nodes) {
-    if (node === current) continue;
-    const to = box(node);
-    const along = (to.x - from.x) * x + (to.y - from.y) * y;
-    const aside = Math.abs((to.x - from.x) * y) + Math.abs((to.y - from.y) * x);
-    if (along > 4 && along + aside * 2.5 < score) { score = along + aside * 2.5; best = node; }
+    // Up and down stay in the menu or in the page: left and right go from one to the other.
+    if (node === current || (y && !node.closest('nav') !== !current.closest('nav'))) continue;
+    const to = node.getBoundingClientRect();
+    const ahead = x ? (to.x + to.width / 2 - from.x - from.width / 2) * x : (to.y + to.height / 2 - from.y - from.height / 2) * y;
+    if (ahead <= 4) continue;
+    const along = x ? gap(from.left, from.right, to.left, to.right) : gap(from.top, from.bottom, to.top, to.bottom);
+    const aside = x ? gap(from.top, from.bottom, to.top, to.bottom) * 4 : gap(from.left, from.right, to.left, to.right) * .1;
+    if (along + aside < score) { score = along + aside; best = node; }
   }
-  if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+  if (best) { best.focus(); best.scrollIntoView({ block: 'center' }); }
 }
 function press(button) {
   const node = document.activeElement;
   if (button === 0) {
     if (node.matches?.('input:not([type=checkbox], [type=range]), textarea')) void api.openKeyboard();
     else if (node === document.body) moveFocus(0, 0); else node.click();
-  } else if (button === 1 || button === 4) tab(false);
-  else if (button === 5) el('settings-tab').click();
+  } else if (button === 1 || button === 4) { tab(false); node.blur(); }
+  else if (button === 5) { el('settings-tab').click(); node.blur(); }
 }
 function readGamepads(now) {
   requestAnimationFrame(readGamepads);

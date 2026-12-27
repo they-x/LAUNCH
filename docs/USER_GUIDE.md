@@ -35,6 +35,17 @@ Automatic publishing is optional in **Réglages**. It normally runs about 20 sec
 
 Enable **Launcher**, customize the name, color, images and links, then build and share an installer per target platform. Test the player page in both languages and launch twice, once after an update. Players can change the default 4 GB memory setting in the launcher. Pack memory settings apply to MineLaunched.
 
+Installers take the pack's icon, colors and images. Prepare a new installer after changing them. Launchers that are already installed pick up the new icon on their next start.
+
+| System | What players get |
+| --- | --- |
+| Windows | A setup window, a desktop shortcut they can decline, a Start menu shortcut and an uninstaller that keeps game files. |
+| macOS | A disk with the application to drag into Applications. |
+| Linux | An AppImage that adds itself to the applications menu. |
+| Steam Deck | The same AppImage. Opened once in Desktop Mode, it joins the Steam library with its pictures. Players can remove it under **Settings → In Steam**. |
+
+Installers have no paid code-signing certificate. Windows SmartScreen and macOS Gatekeeper warn on first opening, and the player page explains what to click.
+
 **Journaux de jeu** holds crash logs submitted by players for 30 days. Treat them as private.
 
 ## Team roles
