@@ -3,14 +3,16 @@ name: Installers
 # Builds a sample launcher and goes through its installation on a real Windows session.
 on:
   workflow_dispatch:
-  push:
-    branches: [soigner-installateurs]
   pull_request:
     paths:
       - 'backend/src/build/**'
       - 'packages/launcher/src/**'
       - 'scripts/*installer*'
       - '.github/workflows/installers.yml'
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
