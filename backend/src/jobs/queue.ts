@@ -19,7 +19,7 @@ export class JobQueue {
     return rows[0].id;
   }
 
-  /** Takes the next job, or one whose worker stopped answering. */
+  /** Takes the next job, or one whose worker stopped answering. Jobs of one pack run in order, one at a time. */
   static async fetchNext(workerId: string, launcherOnly = false): Promise<JobRecord | null> {
     const { rows } = await query(
       `UPDATE jobs SET status = 'running', locked_by = $1, started_at = NOW(), heartbeat_at = NOW(), attempts = attempts + 1
@@ -27,6 +27,10 @@ export class JobQueue {
          SELECT id FROM jobs
          WHERE (job_type = 'build_launcher') = $2
            AND (status = 'pending' OR (status = 'running' AND heartbeat_at < NOW() - INTERVAL '2 minutes'))
+           AND NOT EXISTS (
+             SELECT 1 FROM jobs earlier WHERE earlier.endpoint_id = jobs.endpoint_id AND earlier.id <> jobs.id
+               AND (earlier.job_type = 'build_launcher') = $2
+               AND (earlier.status = 'running' OR (earlier.status = 'pending' AND (earlier.created_at, earlier.id) < (jobs.created_at, jobs.id))))
          ORDER BY priority DESC, created_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED
        ) RETURNING *`, [workerId, launcherOnly]);
     return rows[0] ? { ...rows[0], type: rows[0].job_type } as JobRecord : null;

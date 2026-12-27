@@ -1,3 +1,4 @@
+import { requireWorkspaces } from '../packs/workspace';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
 import type { Server as SftpServer } from 'ssh2';
@@ -90,6 +91,7 @@ async function main() {
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGINT', () => void shutdown('SIGINT'));
 
+  await requireWorkspaces();
   liveUpdates.start();
   setInterval(() => void checkConnectAccess().catch(error => server.log.warn({ err: error }, 'CONNECT. access check failed')), config.CONNECT_CHECK_SECONDS * 1000).unref();
   await server.listen({ port: config.PORT, host: config.HOST });

@@ -79,6 +79,7 @@ export async function importArchive(payload: ImportPayload, onProgress: (done: n
     const stored: Array<{ path: string; object: StoredObject }> = [];
     const seen = new Set<string>();
     let lastReport = 0;
+    const accepted: Array<{ entry: yauzl.Entry; target: string }> = [];
     for (const { entry, name } of files) {
       const relative = name.slice(wrapper.length);
       const checked = sanitizeRelativePath(relative);
@@ -86,9 +87,22 @@ export async function importArchive(payload: ImportPayload, onProgress: (done: n
       const target = joinPath(destination, checked.normalizedPath);
       if (seen.has(target.toLowerCase())) throw new PackError(`L'archive contient plusieurs fichiers au chemin "${relative}".`);
       seen.add(target.toLowerCase());
-      stored.push({ path: target, object: await receiveObject(await archive.openReadStreamPromise(entry), entry.uncompressedSize) });
-      if (Date.now() - lastReport > 700) { lastReport = Date.now(); await onProgress(stored.length, files.length); }
+      accepted.push({ entry, target });
     }
+    // Many small files spend their time waiting for the disk: write several at once.
+    const waiting = accepted.values();
+    let failed = false;
+    const results = await Promise.allSettled(Array.from({ length: 6 }, async () => {
+      for (const { entry, target } of waiting) {
+        if (failed) return;
+        try {
+          stored.push({ path: target, object: await receiveObject(await archive.openReadStreamPromise(entry), entry.uncompressedSize) });
+        } catch (error) { failed = true; throw error; }
+        if (Date.now() - lastReport > 700) { lastReport = Date.now(); await onProgress(stored.length, files.length); }
+      }
+    }));
+    const problem = results.find(result => result.status === 'rejected');
+    if (problem) throw problem.reason;
     await onProgress(files.length, files.length);
     await editWorkspace(endpointId, { userId, source: 'import', action: 'import', batchId }, tree => {
       if (mode === 'replace') {

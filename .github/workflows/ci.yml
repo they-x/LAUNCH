@@ -53,6 +53,8 @@ jobs:
         run: |
           printf 'SFTP_PUBLIC_HOST=localhost\nADMIN_FQDN=localhost:8080\nFILES_BASE_URL=http://localhost:8081\nADMIN_DEFAULT_PASSWORD=ContinuousTest1\n' > .env
           sudo mkdir -p "$DATA_DIR"/storage/{objects,uploads,endpoints} "$DATA_DIR"/launcher-updates .packpanel-signing
+          docker compose up -d --wait postgres
+          docker compose run --rm --no-deps api node dist/db/migrate.js
           docker compose up -d --no-build
           timeout 90 bash -c 'until curl -fs http://localhost:8080/api/health; do sleep 2; done'
           bash scripts/smoke-test.sh 127.0.0.1 8080 8081

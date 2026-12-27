@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { PoolClient } from 'pg';
+import { ENDPOINTS_DIR } from '../config';
 import { query, withTransaction } from '../db';
 import { PackError, PackTree, TreeNode, NodeChange, lookupKeys, parentOf, baseName } from './tree';
 
@@ -153,6 +156,34 @@ export async function resetToRelease(client: PoolClient, endpointId: string, rel
 }
 
 /** Fills workspaces created before the file manager had its own storage. */
+/**
+ * PackPanel 2 kept the game settings and the files apart: the first could be deleted while players still used the pack.
+ * They are read back from the live version, so that the next publication does not lose the loader or the protected files.
+ */
+async function restoreGame(client: PoolClient, endpoint: { id: string; slug: string }) {
+  const { rows: [named] } = await client.query(
+    `UPDATE endpoints e SET name = i.name FROM (SELECT name FROM instances WHERE endpoint_id = $1 ORDER BY created_at LIMIT 1) i WHERE e.id = $1 RETURNING e.id`, [endpoint.id]);
+  if (named) return;
+  const { rows: [live] } = await client.query('SELECT game_config FROM releases WHERE endpoint_id = $1 AND is_active', [endpoint.id]);
+  const game = typeof live?.game_config === 'string' ? JSON.parse(live.game_config) : live?.game_config;
+  if (!game?.minecraft_version || !game.loader_type) return;
+  let manifest: { instanceId?: string; slug?: string } = {};
+  try { manifest = JSON.parse(fs.readFileSync(path.join(ENDPOINTS_DIR, endpoint.slug, 'packpanel.json'), 'utf8')); } catch { /* never published for launchers */ }
+  const { rows: [created] } = await client.query(
+    `INSERT INTO instances (id, endpoint_id, name, slug, description, minecraft_version, loader_type, loader_version, java_version, java_args, server_address, server_name, file_policies)
+     SELECT COALESCE($2::uuid, gen_random_uuid()), e.id, e.name, $3::varchar, COALESCE(e.description, ''), $4, $5, $6, COALESCE($7::int, 17), $8, $9, $10, $11
+     FROM endpoints e WHERE e.id = $1 AND NOT EXISTS (SELECT 1 FROM instances WHERE slug = $3::varchar OR id = $2::uuid) RETURNING id`,
+    [endpoint.id, manifest.instanceId ?? null, manifest.slug ?? endpoint.slug, game.minecraft_version, game.loader_type, game.loader_version ?? null,
+      game.java_version ?? null, game.java_args ?? '', game.server_address ?? null, game.server_name ?? null, JSON.stringify(game.file_policies ?? {})]);
+  console.log(created ? `Game settings restored for ${endpoint.slug}` : `Game settings of ${endpoint.slug} could not be restored`);
+}
+
+/** Without its working files a pack looks empty, and publishing it would empty the players' game. */
+export async function requireWorkspaces() {
+  const { rowCount } = await query('SELECT 1 FROM endpoints WHERE NOT workspace_ready LIMIT 1');
+  if (rowCount) throw new Error('The database migration is not finished. Run "node dist/db/migrate.js" first.');
+}
+
 export async function seedWorkspaces() {
   const { rows: endpoints } = await query('SELECT id, slug FROM endpoints WHERE NOT workspace_ready');
   for (const endpoint of endpoints) {
@@ -176,6 +207,7 @@ export async function seedWorkspaces() {
          SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[], $5::boolean[], $6::text[], $7::text[], $8::bigint[])`,
         [endpoint.id, nodes.map(n => n.path), nodes.map(n => parentOf(n.path)), nodes.map(n => baseName(n.path)),
           nodes.map(n => n.isDir), nodes.map(n => n.sha256), nodes.map(n => n.sha1), nodes.map(n => n.size)]);
+      await restoreGame(client, endpoint);
       await client.query('UPDATE endpoints SET workspace_ready = TRUE WHERE id = $1', [endpoint.id]);
       console.log(`Workspace ready for ${endpoint.slug}: ${nodes.filter(node => !node.isDir).length} files`);
     });

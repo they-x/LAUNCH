@@ -5,6 +5,7 @@ import type { JobRecord } from './jobs/types';
 import { handleGarbageCollection } from './jobs/handlers/gc';
 import { importArchive } from './packs/archive';
 import { publishPack } from './packs/publish';
+import { requireWorkspaces } from './packs/workspace';
 import { mayPublishEndpoint, recordAuditLog } from './auth/middleware';
 import { buildLauncherArtifact } from './build/launcher-builder';
 import { renewWindowsRuntimeFeed } from './build/runtime-release';
@@ -119,5 +120,5 @@ if (require.main === module) {
     isRunning = false;
   });
   console.log(`[Worker] Started ${workerId}`);
-  Promise.all([runQueue(false), runQueue(true), runSchedule()]).then(() => process.exit(0));
+  requireWorkspaces().then(() => Promise.all([runQueue(false), runQueue(false), runQueue(true), runSchedule()])).then(() => process.exit(0), error => { console.error('[Worker]', error.message); process.exit(1); });
 }
