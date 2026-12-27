@@ -3,6 +3,8 @@ name: Installers
 # Builds a sample launcher and goes through its installation on a real Windows session.
 on:
   workflow_dispatch:
+  push:
+    branches: [soigner-installateurs]
   pull_request:
     paths:
       - 'backend/src/build/**'
@@ -22,7 +24,7 @@ jobs:
           persist-credentials: false
       - run: docker build --target worker -t launch-worker .
       - run: docker run --rm -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/out:/out" launch-worker node scripts/build-sample-installers.cjs /out windows
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-installer
           path: out/launcher-windows.exe
@@ -35,12 +37,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-installer
       - run: ./scripts/test-windows-installer.ps1 launcher-windows.exe shots
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-screenshots
           path: shots
