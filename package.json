@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "electron": "^44.10.2",
-    "playwright": "^1.63.0"
+    "playwright": "^1.66.1"
   },
   "overrides": {
     "readdir-glob": "^4.0.1"
