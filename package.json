@@ -1,7 +1,7 @@
 {
   "name": "packpanel",
-  "version": "2.0.0",
-  "description": "PackPanel V2 Platform",
+  "version": "3.0.0",
+  "description": "LAUNCH : packs Minecraft et launchers",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -15,12 +15,13 @@
   },
   "dependencies": {
     "@types/adm-zip": "^0.5.8",
-    "@types/ssh2": "^1.15.6",
-    "adm-zip": "^0.6.1",
-    "ssh2": "^1.17.0"
+    "adm-zip": "^0.6.1"
   },
   "devDependencies": {
     "electron": "^44.10.2",
     "playwright": "^1.63.0"
+  },
+  "overrides": {
+    "readdir-glob": "^4.0.1"
   }
 }

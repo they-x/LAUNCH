@@ -1,50 +1,34 @@
-# API and SDK reference
+# API et SDK
 
-Administrative routes require a session cookie (`packpanel_session`) or `Authorization: Bearer <sessionId>:<token>`. Use the authenticated panel origin, not the public files domain. Catalog routes also require authentication. Public player distribution uses static manifests and files on the separate files origin.
+Cookie de session `packpanel_session`, ou `Authorization: Bearer <sessionId>:<token>` (réponse de `POST /api/auth/login`). Les erreurs ont la forme `{ "error": "phrase", "code": "…" }`.
 
-## Instance workflow
+## Packs
 
-| Method | Route | Purpose |
+`:id` est l’identifiant ou l’adresse du pack.
+
+| Méthode | Route | Rôle |
 | --- | --- | --- |
-| GET | `/api/v2/instances` | List instances |
-| GET | `/api/v2/instances/:id` | Instance details |
-| POST | `/api/v2/instances` | Create an instance |
-| PUT | `/api/v2/instances/:id` | Save draft configuration |
-| POST | `/api/v2/instances/:id/publish` | Publish files and game configuration |
-| DELETE | `/api/v2/instances/:id` | Delete the instance record (administrator) |
-| GET | `/api/v2/instances/:id/manifest` | Authenticated V2 manifest |
-| POST | `/api/v2/instances/:id/launcher/enable` | Enable the dedicated launcher |
-| POST | `/api/v2/instances/:id/launcher/disable` | Disable the dedicated launcher |
-| PUT | `/api/v2/instances/:id/launcher` | Save branding/configuration |
-| POST | `/api/v2/instances/:id/launcher/media` | Upload an image |
-| POST | `/api/v2/instances/:id/launcher/build` | Send `targetOs: "windows"` and `artifactFormat: "installer"` for a queued Windows x64 `.exe` build (HTTP 202). ZIP is the default format. ZIP builds accept `background: true` to return HTTP 202. Poll the build history and download after completion. |
-| GET | `/api/v2/instances/:id/launcher/builds` | Build history |
-| GET | `/api/v2/instances/:id/launcher/builds/:buildId/download` | Download an authenticated ZIP or installer |
-| PUT | `/api/v2/instances/:id/launcher/builds/:buildId/share` | Set `{ "shared": true }` to expose a completed build on the player page or `false` to revoke it. Sharing a build replaces the public build for the same platform. |
+| GET, POST | `/api/packs` | Lister, créer |
+| GET, PATCH, DELETE | `/api/packs/:id` | Lire, régler, supprimer (`confirm` : adresse du pack) |
+| GET | `/api/packs/:id/changes` | Ce qui n’est pas publié |
+| POST | `/api/packs/:id/publish`, `/discard` | Publier (`notes`), abandonner |
+| GET | `/api/packs/:id/versions`, `/versions/:v/changes` | Versions |
+| POST | `/api/packs/:id/versions/:v/restore`, `/versions/cleanup` | Revenir, faire le ménage |
+| GET, POST | `/api/packs/:id/history`, `/history/:lot/undo` | Historique, annuler |
+| GET | `/api/packs/:id/files?path=`, `/files/search?q=` | Lister, chercher |
+| GET, PUT | `/api/packs/:id/files/content?path=` | Lire, écrire (`application/octet-stream`, `conflict=fail\|replace\|rename`) |
+| POST | `/api/packs/:id/files/{folder,rename,move,delete,policy,extract,archive}` | Actions |
+| GET, PUT, DELETE, POST | `/api/packs/:id/uploads/:uuid`, `/finish` | Envoi en morceaux, avec reprise (`offset`, `total`) |
+| GET, PUT, PATCH, POST | `/api/packs/:id/launcher…` | Launcher, images, installeurs, partage |
 
-Players can open `/play/:slug` on the files domain without a session. The public `GET /play-api/:slug`
-returns the active release, its notes and shared builds. The download URLs
-support single byte ranges and return 404 when a build is no longer shared.
-The authenticated publish route accepts an optional `notes` string up to 2,000 characters.
+Exemple, publier depuis un script :
 
-Operators need the associated endpoint's write or publish permission for the corresponding action. Viewers cannot mutate instances. Administrators manage accounts and permissions. Deleting an instance record is not a filesystem purge of its separately managed endpoint; remove or withdraw the distribution separately when retiring a pack.
-
-Example creation body (resolve the current compatible loader version from the catalog before sending):
-
-```json
-{
-  "name": "Community Survival",
-  "slug": "community-survival",
-  "minecraftVersion": "1.21.1",
-  "loaderType": "fabric",
-  "loaderVersion": "0.19.5",
-  "javaVersion": 21,
-  "javaArgs": "-Xms2G -Xmx4G",
-  "serverAddress": "play.example.com:25565"
-}
+```sh
+curl -H "Authorization: Bearer $LAUNCH_TOKEN" -H 'Content-Type: application/octet-stream' \
+  -T mod.jar "https://panel.example.com/api/packs/mon-pack/files/content?path=mods/mod.jar"
+curl -H "Authorization: Bearer $LAUNCH_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"notes":"Nouveau mod"}' https://panel.example.com/api/packs/mon-pack/publish
 ```
-
-Use `null` to explicitly clear optional server configuration on update. Publish after editing to distribute a changed configuration to players. Vanilla does not need a loader version.
 
 ## Official catalogs
 

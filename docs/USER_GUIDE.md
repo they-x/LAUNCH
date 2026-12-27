@@ -1,98 +1,48 @@
-# Guide utilisateur
+# Guide
 
-## Créer et publier une instance
+## Créer un pack
 
-1. Dans **Instances Minecraft**, ouvrez **Nouvelle instance**.
-2. Choisissez un nom, une version Minecraft et Vanilla, Fabric, Forge, NeoForge
-   ou Quilt. Le catalogue officiel détermine les versions compatibles et Java
-   requis ; une erreur de catalogue est affichée séparément.
-3. Déposez vos mods et configurations dans **Fichiers & Mods**. Les ajouts,
-   modifications et suppressions sont visibles dans le brouillon de l’instance.
-   Utilisez **Importer un ZIP** pour un pack complet ou des fichiers volumineux.
-4. Cliquez sur **Publier la première version** ou **Publier les modifications**
-   pour distribuer les fichiers et les paramètres de jeu. L’onglet
-   **Publications & Rollback** distingue le brouillon de la version active.
-   Vous pouvez écrire des notes de version visibles sur la page joueur et
-   dans le launcher.
+**Nouveau pack** (accueil ou bouton + du menu) : un nom, une version de Minecraft, un loader. On part de zéro, d’une archive ZIP ou d’un autre pack. L’adresse du pack ne change plus ensuite.
 
-L’adresse de connexion directe est facultative. Pour tester l’écran de démarrage
-sans serveur, laissez-la vide. Une instance Minecraft décrit un jeu et son pack ;
-PackPanel n’héberge pas le serveur Minecraft lui-même.
+## Mettre des fichiers
 
-## Générer le launcher
+Trois façons, toujours sur les mêmes fichiers :
 
-Depuis la page de l’instance, ouvrez l’onglet **Launcher**, activez le launcher,
-puis configurez son titre, ses images, sa couleur et ses liens communautaires.
-Le client est dédié à cette instance : il ne présente pas de liste d’instances
-aux joueurs. Le mode actuel utilise un pseudo offline ; Microsoft sera ajouté
-et validé ultérieurement.
+- **Glisser-déposer** dans la liste, y compris des dossiers entiers ou sur un sous-dossier. Un gros envoi coupé reprend tout seul.
+- **ZIP** : dépose-le, choisis « Décompresser ici ».
+- **SFTP** : crée ton mot de passe SFTP (ou ajoute ta clé SSH) dans *Mon compte*, puis connecte FileZilla, WinSCP ou Cyberduck avec l’hôte, le port et l’utilisateur affichés. Chaque pack est un dossier. La page se met à jour pendant l’envoi.
 
-Publiez l’instance et enregistrez les réglages du launcher. Pour Windows 64 bits,
-cliquez sur **Générer l’installateur Windows**. Les autres formats restent
-disponibles dans le sélecteur. La tâche continue en arrière-plan. Quand son
-statut indique **Prêt**, vous pouvez télécharger le fichier dans l’historique.
+Clic droit sur un fichier : ouvrir, renommer, copier, déplacer, télécharger, décompresser, supprimer. Les raccourcis habituels marchent (⌘C, ⌘X, ⌘V, ⌘A, ⌘Z, F2, Suppr). Toute action s’annule, tout de suite ou plus tard dans **Historique**.
 
-Pour donner aux joueurs un lien sans compte administrateur, cliquez sur
-**Partager** dans l’historique, puis sur **Copier le lien** dans la section
-**Page de téléchargement des joueurs**. Un nouveau fichier partagé remplace
-celui de la même plateforme. **Retirer le partage** désactive son lien de
-téléchargement.
+Badges : *Nouveau* et *Modifié* (pas encore publié), *Facultatif*, cadenas (copie du joueur gardée), *Privé* (jamais envoyé aux joueurs).
 
-Générez un nouveau fichier après un changement d’apparence. Les launchers déjà
-distribués récupèrent les modifications du pack à la prochaine ouverture du jeu,
-après publication.
+## Publier
 
-## Jouer
+Rien ne part chez les joueurs avant **Publier**. La fenêtre montre ce qui change et accepte un texte de nouveautés. « Tout abandonner » revient à la version en ligne.
 
-Sous Windows, ouvrez l’installateur `.exe` téléchargé et suivez l’assistant.
-L’installation se fait dans votre compte Windows sans droits administrateur.
-Le launcher est accessible dans le dossier **PackPanel** du menu Démarrer.
-Vous pouvez le retirer depuis **Paramètres → Applications**. Vos données de jeu
-et réglages sont conservés.
+**Versions** garde chaque publication : voir ce qu’elle a changé, l’épingler, la remettre en ligne, la supprimer.
 
-Si vous avez téléchargé le ZIP Windows portable, extrayez-le en entier et
-ouvrez `windows/electron.exe`. Le runtime Electron est inclus dans les deux
-formats. Node.js n’est pas requis sur le poste du joueur.
-Une connexion Internet est nécessaire pour récupérer le pack, Minecraft, ses
-bibliothèques et Java si la version requise manque.
+La publication automatique (Réglages) envoie chaque changement environ 20 secondes après le dernier envoi.
 
-Les installations Windows récentes vérifient aussi la version du programme
-PackPanel. Quand **Redémarrer et mettre à jour** apparaît, fermez Minecraft
-puis utilisez ce bouton. Le launcher conserve sa configuration et votre
-profil de jeu. Pour activer cette fonction sur un ancien launcher, installez
-une fois le dernier `.exe` de votre page joueur.
+## Joueurs
 
-Saisissez un pseudo de 3 à 16 caractères (lettres, chiffres et tiret bas), puis
-cliquez sur **Jouer / Play**. Avant chaque lancement, le client vérifie le manifeste
-et met à jour les fichiers du pack. Les sauvegardes, captures d’écran et options
-personnelles sont protégées.
+- **Mods facultatifs** : le joueur choisit, tu décides s’ils sont cochés au départ.
+- **Gardé chez les joueurs** : installé une fois, jamais remplacé (options, mondes…).
+- **Dossiers nettoyés** : les fichiers ajoutés à la main y sont retirés.
+- **Journaux de jeu** : reçus quand un joueur envoie son journal après un plantage. Gardés 30 jours.
 
-Dans **Votre pack**, vous pouvez comparer la version installée à la dernière
-version publiée, préparer une mise à jour ou vérifier les fichiers sans
-démarrer le jeu. Si l’instance propose des fichiers facultatifs, cochez ceux
-que vous voulez installer avant de préparer ou de lancer le pack.
+## Launcher
 
-Le sélecteur **FR / EN** dans la barre de titre change immédiatement la langue
-et mémorise le choix. Cette barre permet aussi de déplacer, réduire, agrandir,
-restaurer et fermer la fenêtre.
+Active-le, règle nom, couleur, images et liens, prépare un installeur par système, puis partage-le. La page des joueurs donne le bon fichier à chacun, en français ou en anglais. Les launchers installés suivent seuls les publications et l’apparence.
 
-En cas de problème, ouvrez **Journal du jeu** dans **Paramètres**. Le dernier
-diagnostic reste disponible après la fermeture du launcher. Le bouton **Copier
-le diagnostic** le place dans le presse-papiers.
+La mémoire réglée dans le pack sert à MineLaunched. Dans le launcher, chaque joueur règle la sienne (4 Go au départ).
 
-## Paramètres du joueur
+## Équipe
 
-- **Mémoire du jeu** : choisissez la RAM avec le curseur ou le champ en Mo/MB.
-  4096 Mo correspondent à 4 Go. L’allocation choisie remplace les arguments
-  `-Xms` / `-Xmx` du pack pour éviter les réglages contradictoires.
-- **Arguments JVM supplémentaires** : ils s’ajoutent à ceux de l’instance.
-  Exemple : `-Dfile.encoding=UTF-8`. Les valeurs contenant des espaces peuvent
-  être entourées de guillemets.
-- **Les fichiers de votre jeu** : ouvre le dossier de cette instance dans
-  l’explorateur de Windows.
-- **Journal du jeu** : affiche les messages de Minecraft pour diagnostiquer
-  un problème de lancement.
+| Rôle | Ce qu’il permet |
+| --- | --- |
+| Lecture | Voir et télécharger les packs |
+| Édition | Créer des packs, changer ou publier ceux qu’on lui donne |
+| Administration | Tout, y compris l’équipe et le système |
 
-Cliquez sur **Enregistrer / Save settings** pour conserver les réglages.
-Les [résultats de validation](TEST_REPORT.md) précisent les systèmes et versions
-réellement testés.
+Avec CONNECT, une personne apparaît après sa première connexion, en lecture. L’administration se donne dans CONNECT.

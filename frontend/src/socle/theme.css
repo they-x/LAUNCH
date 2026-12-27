@@ -1,0 +1,191 @@
+/* Socle : correspondance Tailwind 4, base et surfaces communes. À importer après 'tailwindcss' et tokens.css. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-raised: var(--bg-raised);
+  --color-sunk: var(--bg-sunk);
+  --color-pill: var(--bg-pill);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-track: var(--track);
+  --color-overlay: var(--overlay);
+  --color-floating: var(--floating);
+  --color-nav: var(--nav-bg);
+  --color-ok: var(--ok);
+  --color-online: var(--online);
+  --color-danger: var(--danger);
+  --color-danger-strong: var(--danger-strong);
+  --font-display: 'Doto', 'Space Mono', ui-monospace, monospace;
+  --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, monospace;
+  --ease-smooth: var(--ease-smooth);
+  --ease-bounce: var(--ease-bounce);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--bg);
+  }
+  /* Un enfant de grille peut rétrécir : sinon une rangée qui défile élargit toute la page */
+  .grid > * {
+    min-width: 0;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    /* Trame de points */
+    background: radial-gradient(var(--dot) 1px, transparent 1.2px) 0 0 / 22px 22px fixed, var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Étiquettes : Space Mono en capitales espacées */
+  .mono-label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  /* Titres en matrice de points : Doto toujours en très gras (`font-display` de Tailwind ou `.dot-matrix`) */
+  .font-display {
+    font-weight: 800;
+    letter-spacing: 0.01em;
+  }
+  .dot-matrix {
+    font-family: var(--font-display);
+    font-weight: 800;
+  }
+  /* Surfaces plates : pas de verre, un trait fin */
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--border);
+  }
+  .glass-float {
+    background: var(--floating);
+    border: 1px solid var(--border);
+  }
+  .glass-overlay {
+    background: var(--overlay);
+    border: 1px solid var(--border);
+    -webkit-backdrop-filter: blur(22px);
+    backdrop-filter: blur(22px);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background: var(--glass);
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(237, 240, 234, 0.05), transparent);
+    animation: socle-shimmer 1.6s ease-in-out infinite;
+  }
+  @keyframes socle-shimmer {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  /* Volets, tiroir et menus : entrée brève, sans bibliothèque */
+  .suite-scrim {
+    animation: suite-fade 160ms ease-out;
+  }
+  .suite-sheet {
+    animation: suite-up 220ms var(--ease-smooth);
+  }
+  .suite-drawer {
+    animation: suite-drawer 320ms var(--ease-smooth);
+  }
+  .suite-sheet-side {
+    animation: suite-side 260ms var(--ease-smooth);
+  }
+  .suite-rise {
+    animation: suite-rise 220ms var(--ease-smooth);
+  }
+  @keyframes suite-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes suite-up {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes suite-drawer {
+    from {
+      transform: translateX(-110%);
+    }
+  }
+  @keyframes suite-side {
+    from {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
+  @keyframes suite-rise {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .suite-scrim,
+    .suite-sheet,
+    .suite-drawer,
+    .suite-sheet-side,
+    .suite-rise {
+      animation: none;
+    }
+  }
+}

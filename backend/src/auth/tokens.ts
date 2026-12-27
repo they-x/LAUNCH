@@ -17,7 +17,8 @@ export function hashToken(token: string): string {
 export async function createSession(
   userId: string,
   ipAddress?: string,
-  userAgent?: string
+  userAgent?: string,
+  idToken?: string
 ): Promise<{ sessionId: string; token: string }> {
   const token = crypto.randomBytes(32).toString('hex');
   const sessionId = crypto.randomUUID();
@@ -25,9 +26,9 @@ export async function createSession(
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
 
   await query(
-    `INSERT INTO sessions (id, user_id, token_hash, ip_address, user_agent, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [sessionId, userId, tokenHash, ipAddress || null, userAgent || null, expiresAt]
+    `INSERT INTO sessions (id, user_id, token_hash, ip_address, user_agent, expires_at, id_token)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    [sessionId, userId, tokenHash, ipAddress || null, userAgent || null, expiresAt, idToken ?? null]
   );
 
   return { sessionId, token };
@@ -41,7 +42,7 @@ export async function validateSession(sessionId: string, token: string): Promise
     `SELECT s.id as session_id, s.expires_at, u.id as user_id, u.username, u.role
      FROM sessions s
      JOIN users u ON u.id = s.user_id
-     WHERE s.id = $1 AND s.token_hash = $2 AND s.expires_at > NOW()`,
+     WHERE s.id = $1 AND s.token_hash = $2 AND s.expires_at > NOW() AND u.suspended_at IS NULL`,
     [sessionId, tokenHash]
   );
 

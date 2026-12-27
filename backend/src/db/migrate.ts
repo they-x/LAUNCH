@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { query, withTransaction } from './index';
 import { config, ENDPOINTS_DIR } from '../config';
 import { hashPassword } from '../auth/argon2';
+import { seedWorkspaces } from '../packs/workspace';
 
 export async function runMigrations() {
   console.log('Running database migrations...');
@@ -34,6 +35,7 @@ export async function runMigrations() {
       fs.renameSync(oldPath, newPath);
     }
   }
+  await seedWorkspaces();
   console.log('Database schema successfully migrated.');
 
   // Check if admin user exists

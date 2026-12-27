@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.0 — 2026-12-27
+
+PackPanel devient **LAUNCH** et rejoint la suite they-x.
+
+- Interface entièrement refaite sur le socle de la suite : un pack = une page (Fichiers, Versions, Launcher, Joueurs, Réglages), recherche partout, clic droit partout, utilisable au téléphone. Le panneau est en français ; la page des joueurs et le launcher restent bilingues.
+- Nouveau gestionnaire de fichiers : dossiers déposés, reprise des envois, conflits, copier-coller, éditeur, images, ZIP, historique avec annulation.
+- Accès SFTP avec mot de passe séparé ou clé SSH, sur les mêmes fichiers.
+- Un seul espace de travail par pack : rien ne part chez les joueurs avant « Publier », sauf publication automatique choisie.
+- Connexion avec CONNECT, comptes locaux gardés en secours.
+- Les adresses, manifestes et launchers existants ne changent pas. Les anciennes routes d’administration (`/api/endpoints`, `/api/v2/instances`…) sont remplacées par `/api/packs`.
+
 ## 2026-11-06
 
 - Added a Windows x64 `.exe` installer with per-user installation, a Start menu shortcut and an uninstaller that keeps player data.

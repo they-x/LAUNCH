@@ -1,46 +1,45 @@
 # Architecture
 
-PackPanel is a Node.js 24 monorepo. Fastify 5 provides the API; React/Vite provides the bilingual administration panel. PostgreSQL 16 stores users, permissions, instances, release inventory and the background job queue. Nginx exposes two separate listeners.
+Monorepo Node.js 24. API Fastify 5, interface React sur le socle de la suite, PostgreSQL 16, nginx avec deux entrées séparées.
 
 ```mermaid
 flowchart LR
-  Admin[Administrator browser] --> Proxy[HTTPS reverse proxy]
-  Player[Instance desktop launcher] --> Proxy
-  Proxy --> Panel[Nginx 8080: panel and API]
-  Proxy --> Files[Nginx 8081: public releases]
-  Panel --> API[Fastify API]
+  Equipe[Équipe] --> Proxy[Proxy HTTPS]
+  Joueurs[Launchers] --> Proxy
+  Proxy --> Panneau[nginx 8080 : panneau et API]
+  Proxy --> Fichiers[nginx 8081 : fichiers publics]
+  Client[Client SFTP] --> API
+  Panneau --> API[API et serveur SFTP]
   API --> DB[(PostgreSQL)]
-  API --> Storage[(Private uploads and CAS)]
-  Worker[Background worker] --> DB
-  Worker --> Storage
-  Worker --> Published[(Published endpoint files)]
-  Files --> Published
+  API --> Objets[(Fichiers uniques)]
+  Taches[Tâches de fond] --> DB
+  Taches --> Objets
+  API --> Versions[(Versions publiées)]
+  Fichiers --> Versions
+  API -. connexion .-> CONNECT
 ```
 
-The public listener serves static release files and manifests. It excludes the API, incoming uploads and hidden files. Published directories/files must be readable by unprivileged Nginx; upload and object storage remains private. The administrator listener serves the panel, authenticated API and server events.
+## Un pack
 
-## Publication
+Un pack a un **espace de travail** (`workspace_files`) : une ligne par fichier ou dossier, le contenu dans un magasin de fichiers uniques nommés par leur SHA-256. Le gestionnaire de fichiers et le SFTP écrivent tous deux par `backend/src/packs/workspace.ts`, sous un verrou par pack. Chaque action est notée dans `workspace_changes` : c’est l’historique et l’annulation.
 
-Uploads use direct multipart, resumable TUS or ZIP imports. The worker checks file sizes, hashes and safe paths, stores content-addressed objects and updates the inventory. Editing an instance creates draft configuration; publication captures the game configuration and file list in a release. Active manifest pointers are updated to the new release. Rollback restores an earlier release; promotion copies a release to a target endpoint and updates its public URLs.
+**Publier** fige l’espace de travail et les réglages du jeu dans une version immuable, crée les liens physiques sous `storage/endpoints/<pack>/releases/`, puis bascule les manifestes `index.php`, `index.json` et `packpanel.json`. Revenir en arrière rebascule les manifestes et remet l’espace de travail dans cet état.
 
-Player launchers read the public `/<slug>/packpanel.json` manifest. Immutable files are located under `/<slug>/releases/<release-id>/`. Legacy `index.php` and `index.json` manifests remain available for compatibility. Caches must bypass active manifests while immutable release files may be cached.
+## Pages ouvertes
 
-## Desktop launcher
+L’API envoie les changements (`/api/events`) par PostgreSQL `NOTIFY` : un envoi SFTP ou l’action de quelqu’un d’autre apparaît sans recharger.
 
-Each generated archive embeds Electron, the compiled engine and a configuration tied to one instance. The renderer is HTML/CSS/JavaScript with a custom title bar and French/English UI. Window controls and settings use restricted preload IPC. Players enter a nickname, click Play and manage RAM, JVM arguments, game files and logs in Settings.
+## Launcher
 
-The engine resolves official Mojang and loader metadata, installs the required Java runtime, verifies downloads, synchronizes the pack and starts Java. Player saves, screenshots and options are protected. The launcher runs without a separately installed Node.js or Java runtime. Current validated authentication is offline; the Microsoft module is a future integration scaffold. Legacy template names remain compatible configuration fields; they do not imply separate news or multi-instance interfaces in the current client.
+Chaque installeur contient Electron, le moteur et la configuration d’un pack. Le moteur installe Java, vérifie les téléchargements, synchronise le pack et garde les fichiers personnels. Les mises à jour de l’application passent par un flux signé Ed25519.
 
-## Packages
-
-| Workspace | Purpose |
+| Dossier | Rôle |
 | --- | --- |
-| `backend` | API, authentication, migrations, worker and launcher builds |
-| `frontend` | FR/EN administration panel |
-| `packages/protocol` | V2 schemas and shared types |
-| `packages/engine` | Java, downloads, synchronization, loaders and game startup |
-| `packages/launcher` | Electron process, preload and instance renderer |
-| `packages/sdk` | API and engine helpers |
-| `packages/templates` | Legacy template configuration helpers |
-
-Docker builds every workspace from the root lockfile. Production data is outside the source checkout. See [operations](OPERATIONS.md), [API reference](API_SDK_REFERENCE.md) and [validation scope](TEST_REPORT.md).
+| `backend/src/packs` | Espace de travail, publication, archives |
+| `backend/src/sftp` | Serveur SFTP |
+| `backend/src/auth` | Sessions, CONNECT |
+| `backend/src/build` | Installeurs |
+| `frontend/src/features` | Pages |
+| `frontend/src/socle` | Copie du socle de la suite |
+| `packages/protocol`, `engine`, `launcher` | Manifestes, moteur, application des joueurs |
+| `packages/sdk` | Aides pour un launcher maison |

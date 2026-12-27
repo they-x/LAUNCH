@@ -19,6 +19,18 @@ const envSchema = z.object({
   FILES_ORIGIN_PORT: z.coerce.number().default(8081),
   ZORAXY_SOURCE_IP: z.string().default('127.0.0.1'),
 
+  // SFTP access to pack files. 0 disables the server.
+  SFTP_PORT: z.coerce.number().default(2222),
+  SFTP_PUBLIC_HOST: z.string().default(''),
+  SFTP_PUBLIC_PORT: z.coerce.number().default(0),
+
+  // Sign-in through CONNECT. (They X. suite). Without these values, only local accounts exist.
+  PANEL_URL: z.string().default(''),
+  CONNECT_URL: z.string().default(''),
+  CONNECT_CLIENT_ID: z.string().default('launch'),
+  CONNECT_CLIENT_SECRET: z.string().default(''),
+  CONNECT_CHECK_SECONDS: z.coerce.number().min(1).default(300),
+
   // Storage paths
   APP_DIR: z.string().default('/opt/packpanel'),
   DATA_DIR: z.string().default('/srv/packpanel'),
@@ -44,7 +56,9 @@ const publicConfigPath = path.join(config.DATA_DIR, 'public-config.json');
 export const publicConfigSchema = z.object({
   adminFqdn: z.string().max(255).regex(/^[a-zA-Z0-9.-]+(?::\d+)?$/),
   filesFqdn: z.string().max(255).regex(/^[a-zA-Z0-9.-]+(?::\d+)?$/),
-  filesBaseUrl: z.string().url().refine(value => /^https?:\/\//.test(value)).optional()
+  filesBaseUrl: z.string().url().refine(value => /^https?:\/\//.test(value)).optional(),
+  sftpHost: z.string().max(255).regex(/^[a-zA-Z0-9.:-]*$/).optional(),
+  sftpPort: z.number().int().min(1).max(65535).optional()
 });
 export function reloadPublicConfiguration(): void {
   if (!fs.existsSync(publicConfigPath)) return;
@@ -52,6 +66,15 @@ export function reloadPublicConfiguration(): void {
   config.ADMIN_FQDN = saved.adminFqdn;
   config.FILES_FQDN = saved.filesFqdn;
   config.FILES_BASE_URL = saved.filesBaseUrl || '';
+  if (saved.sftpHost) config.SFTP_PUBLIC_HOST = saved.sftpHost;
+  if (saved.sftpPort) config.SFTP_PUBLIC_PORT = saved.sftpPort;
+}
+export function sftpAddress() {
+  return {
+    enabled: config.SFTP_PORT > 0,
+    host: config.SFTP_PUBLIC_HOST || config.ADMIN_FQDN.split(':')[0],
+    port: config.SFTP_PUBLIC_PORT || config.SFTP_PORT
+  };
 }
 export function savePublicConfiguration(settings: z.infer<typeof publicConfigSchema>): void {
   fs.mkdirSync(config.DATA_DIR, { recursive: true });

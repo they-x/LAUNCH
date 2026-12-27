@@ -31,6 +31,7 @@ docker compose exec -T postgres sh -c 'pg_restore --exit-on-error --no-owner -U 
 cp -a "$TEMP_DIR/storage/." "$DATA_DIR/storage/"
 if [ -d "$TEMP_DIR/builds" ]; then mkdir -p "$DATA_DIR/builds"; cp -a "$TEMP_DIR/builds/." "$DATA_DIR/builds/"; fi
 if [ -f "$TEMP_DIR/public-config.json" ]; then cp "$TEMP_DIR/public-config.json" "$DATA_DIR/public-config.json"; fi
+if [ -d "$TEMP_DIR/sftp" ] && [ ! -e "$DATA_DIR/sftp/host_ed25519" ]; then cp -a "$TEMP_DIR/sftp" "$DATA_DIR/"; fi
 if [ -d "$TEMP_DIR/launcher-updates" ] && [ ! -e "$DATA_DIR/launcher-updates/windows-x64.json" ]; then
   mkdir -p "$DATA_DIR/launcher-updates"
   cp -a "$TEMP_DIR/launcher-updates/." "$DATA_DIR/launcher-updates/"

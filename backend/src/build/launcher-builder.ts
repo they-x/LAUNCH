@@ -47,6 +47,7 @@ export async function reserveLauncherBuild(options: BuildLauncherOptions, backgr
     );
     if (existing.rowCount) return { ...existing.rows[0], existing: true };
 
+    // Installed launchers only accept a higher number, so removed builds keep theirs.
     const count = await client.query('SELECT COUNT(*) FROM launcher_builds WHERE launcher_project_id = $1', [launcherProjectId]);
     const version = `1.0.${Number(count.rows[0].count) + 1}`;
     const result = await client.query(
@@ -56,7 +57,10 @@ export async function reserveLauncherBuild(options: BuildLauncherOptions, backgr
     );
     const build = result.rows[0];
     if (background) {
-      await JobQueue.enqueue('build_launcher', { buildId: build.id, instanceId }, 0, 1, client.query.bind(client) as typeof query);
+      const { rows: [instance] } = await client.query('SELECT endpoint_id FROM instances WHERE id = $1', [instanceId]);
+      await JobQueue.enqueue('build_launcher', { buildId: build.id, instanceId }, {
+        endpointId: instance?.endpoint_id, userId, execute: client.query.bind(client) as typeof query
+      });
     }
     return build;
   });

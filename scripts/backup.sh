@@ -19,7 +19,7 @@ docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POST
 cp .env "$TEMP_DIR/environment.env"
 git rev-parse HEAD > "$TEMP_DIR/source-commit.txt" 2>/dev/null || printf 'source archive\n' > "$TEMP_DIR/source-commit.txt"
 ITEMS=(storage)
-for item in builds public-config.json launcher-updates; do
+for item in builds public-config.json launcher-updates sftp; do
   if [ -e "$DATA_DIR/$item" ]; then ITEMS+=("$item"); fi
 done
 METADATA=(database.dump environment.env source-commit.txt)

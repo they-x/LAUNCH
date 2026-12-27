@@ -32,17 +32,22 @@ export function buildMineLaunchedManifest(
   endpointSlug: string,
   releaseId: string,
   filesFqdn: string,
-  cleanupRules: string[] = ['mods']
+  cleanupRules: string[] = ['mods'],
+  protectedPaths: string[] = []
 ): MineLaunchedEntry[] {
   // baseUrl format: https://<FILES_FQDN>/<slug>/releases/<release-id>/
   const baseUrl = `${/^https?:\/\//.test(filesFqdn) ? filesFqdn.replace(/\/+$/, '') : `https://${filesFqdn}`}/${endpointSlug}/releases/${releaseId}`;
+
+  const normalize = (value: string) => value.replace(/\\+/g, '/').toLowerCase();
+  const excluded = protectedPaths.map(normalize);
+  const isExcluded = (value: string) => excluded.some(entry => entry.endsWith('/') ? normalize(value).startsWith(entry) || normalize(value) === entry.slice(0, -1) : normalize(value) === entry);
 
   // Collect all explicitly mentioned directories and infer implicit parent directories
   const directories = new Set<string>();
   const fileItems: FileRecordInput[] = [];
 
   for (const item of files) {
-    if (!isPublicPackPath(item.relativePath)) continue;
+    if (!isPublicPackPath(item.relativePath) || isExcluded(item.relativePath)) continue;
     if (item.isDir) {
       let p = item.relativePath;
       if (!p.endsWith('/')) p += '/';
@@ -104,6 +109,9 @@ export function buildMineLaunchedManifest(
   // 3. Add cleanup directives at the end
   if (Array.isArray(cleanupRules)) {
     for (const rule of cleanupRules) {
+      // Legacy cleanup has no per-file exceptions; preserve excluded descendants.
+      const prefix = normalize(rule || '').replace(/\/+$/, '') + '/';
+      if (isExcluded(rule || '') || excluded.some(entry => entry.startsWith(prefix))) continue;
       if (rule && typeof rule === 'string' && rule.trim() !== '') {
         manifest.push({
           dirCheckUselessFiles: rule.trim()

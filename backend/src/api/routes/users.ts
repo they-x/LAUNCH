@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { query, withTransaction } from '../../db';
 import { authenticateRequest, requireRole, recordAuditLog } from '../../auth/middleware';
 import { hashPassword } from '../../auth/argon2';
+import { disconnectUser } from '../../sftp/server';
 
 export async function userRoutes(fastify: FastifyInstance) {
   fastify.addHook('preHandler', authenticateRequest);
@@ -10,7 +11,7 @@ export async function userRoutes(fastify: FastifyInstance) {
   // 1. List users (Admin only)
   fastify.get('/users', { preHandler: [requireRole(['admin'])] }, async (req, reply) => {
     const res = await query(
-      `SELECT id, username, role, totp_enabled, created_at, last_login_at
+      `SELECT id, username, role, totp_enabled, created_at, last_login_at, display_name, email, avatar, suspended_at, connect_id IS NOT NULL AS connect
        FROM users
        ORDER BY created_at ASC`
     );
@@ -21,7 +22,7 @@ export async function userRoutes(fastify: FastifyInstance) {
   fastify.post('/users', { preHandler: [requireRole(['admin'])] }, async (req, reply) => {
     const schema = z.object({
       username: z.string().min(3).max(64),
-      password: z.string().min(8).max(128),
+      password: z.string().min(10, 'Le mot de passe doit contenir au moins 10 caractères').max(128),
       role: z.enum(['admin', 'operator', 'viewer']).default('operator')
     });
 
@@ -62,7 +63,7 @@ export async function userRoutes(fastify: FastifyInstance) {
     const { id } = req.params as { id: string };
     const schema = z.object({
       role: z.enum(['admin', 'operator', 'viewer']).optional(),
-      password: z.string().min(10).max(128).optional()
+      password: z.string().min(10, 'Le mot de passe doit contenir au moins 10 caractères').max(128).optional()
     });
 
     const parsed = schema.safeParse(req.body);
@@ -71,6 +72,19 @@ export async function userRoutes(fastify: FastifyInstance) {
     }
 
     const { role, password } = parsed.data;
+
+    if (role && role !== 'admin') {
+      const others = await query(`SELECT 1 FROM users WHERE role = 'admin' AND id::text <> $1 LIMIT 1`, [id]);
+      if (!others.rowCount) return reply.status(400).send({ error: 'Garde au moins un administrateur.' });
+    }
+
+    const { rows: [target] } = await query('SELECT role, connect_id FROM users WHERE id::text = $1', [id]);
+    if (target?.connect_id) {
+      if (password) return reply.status(400).send({ error: 'Le mot de passe de ce compte se change dans CONNECT.' });
+      if (role && role !== target.role && (role === 'admin' || target.role === 'admin')) {
+        return reply.status(400).send({ error: 'Le rôle d’administrateur de ce compte se règle dans CONNECT.' });
+      }
+    }
 
     let passwordHash: string | null = null;
     if (password) {
@@ -98,6 +112,7 @@ export async function userRoutes(fastify: FastifyInstance) {
       return reply.status(404).send({ error: 'Utilisateur introuvable' });
     }
 
+    disconnectUser(id);
     await recordAuditLog(req.user!.userId, 'update', 'user', id, { role, passwordChanged: !!password }, req.ip);
 
     return reply.send({ user: res.rows[0] });
@@ -108,7 +123,7 @@ export async function userRoutes(fastify: FastifyInstance) {
     const { id } = req.params as { id: string };
 
     if (id === req.user!.userId) {
-      return reply.status(400).send({ error: 'Impossible de supprimer votre propre compte' });
+      return reply.status(400).send({ error: 'Impossible de supprimer ton propre compte' });
     }
 
     // Check if it's the last admin
@@ -124,6 +139,7 @@ export async function userRoutes(fastify: FastifyInstance) {
     }
 
     await query('DELETE FROM users WHERE id = $1', [id]);
+    disconnectUser(id);
     await recordAuditLog(req.user!.userId, 'delete', 'user', id, { username: targetUser.rows[0].username }, req.ip);
 
     return reply.send({ success: true });
@@ -186,7 +202,7 @@ export async function userRoutes(fastify: FastifyInstance) {
     const { permissions } = parsed.data;
 
     const updated = await withTransaction(async client => {
-      const user = await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const user = await client.query('SELECT id, username FROM users WHERE id = $1 FOR UPDATE', [userId]);
       if (!user.rowCount) return false;
       const active = permissions.filter(p => p.can_write || p.can_publish);
       const ids = [...new Set(active.map(p => p.endpoint_id))];
@@ -202,12 +218,12 @@ export async function userRoutes(fastify: FastifyInstance) {
           [userId, p.endpoint_id, p.can_write, p.can_publish]
         );
       }
-      return true;
+      return user.rows[0].username as string;
     });
-    if (!updated) return reply.status(404).send({ error: 'Utilisateur ou endpoint introuvable' });
+    if (!updated) return reply.status(404).send({ error: 'Compte ou pack introuvable' });
 
     await recordAuditLog(req.user!.userId, 'update_permissions', 'user', userId, {
-      count: permissions.length
+      username: updated, count: permissions.length
     }, req.ip);
 
     return reply.send({ success: true, message: 'Permissions granulaires mises à jour avec succès' });

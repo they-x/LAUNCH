@@ -1,131 +1,123 @@
-import os from 'os';
-import fs from 'fs';
+import os from 'node:os';
+import fs from 'node:fs';
 import { JobQueue } from './jobs/queue';
-import { handleProcessUploadFile } from './jobs/handlers/hash';
-import { handleSealAndBuildRelease, handlePublishRelease } from './jobs/handlers/publish';
-import { handleExtractZipImport } from './jobs/handlers/zip';
+import type { JobRecord } from './jobs/types';
 import { handleGarbageCollection } from './jobs/handlers/gc';
-import { handleScanIncomingFolder } from './jobs/handlers/watch';
+import { importArchive } from './packs/archive';
+import { publishPack } from './packs/publish';
+import { mayPublishEndpoint, recordAuditLog } from './auth/middleware';
 import { buildLauncherArtifact } from './build/launcher-builder';
 import { renewWindowsRuntimeFeed } from './build/runtime-release';
 import { query } from './db';
-import { OBJECTS_DIR, UPLOADS_DIR, ENDPOINTS_DIR, BACKUPS_DIR, reloadPublicConfiguration } from './config';
+import { OBJECTS_DIR, UPLOADS_DIR, ENDPOINTS_DIR, reloadPublicConfiguration } from './config';
 
 const workerId = `worker_${os.hostname()}_${process.pid}`;
 let isRunning = true;
 
-// Ensure directories exist
-for (const dir of [OBJECTS_DIR, UPLOADS_DIR, BACKUPS_DIR]) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true, mode: 0o750 });
-  }
-}
-// Nginx serves only this public subtree; private objects/uploads remain restricted.
+for (const directory of [OBJECTS_DIR, UPLOADS_DIR]) fs.mkdirSync(directory, { recursive: true, mode: 0o750 });
+// Nginx serves only this public subtree; private objects and uploads stay restricted.
 fs.mkdirSync(ENDPOINTS_DIR, { recursive: true, mode: 0o755 });
 fs.chmodSync(ENDPOINTS_DIR, 0o755);
 
-async function runQueue(launcherOnly = false) {
-  // Schedule background periodic jobs
-  let lastGc = Date.now();
-  let lastWatchScan = Date.now();
-  let lastRuntimeRenewal = 0;
+const pause = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds));
 
-  while (isRunning) {
-    try {
-      if (!launcherOnly && Date.now() - lastRuntimeRenewal > 24 * 3600 * 1000) {
-        lastRuntimeRenewal = Date.now();
-        await renewWindowsRuntimeFeed().catch(error => console.error('[Worker] Launcher update metadata renewal failed:', error.message));
-      }
-      // 1. Periodic GC every 6 hours
-      if (!launcherOnly && Date.now() - lastGc > 6 * 3600 * 1000) {
-        lastGc = Date.now();
-        await JobQueue.enqueue('gc_orphan_objects', {});
-      }
-
-      // 2. Periodic incoming folder check every 30 seconds
-      if (!launcherOnly && Date.now() - lastWatchScan > 30 * 1000) {
-        reloadPublicConfiguration();
-        lastWatchScan = Date.now();
-        const activeEndpoints = await query(`SELECT id, slug FROM endpoints WHERE is_active = TRUE`);
-        for (const ep of activeEndpoints.rows) {
-          await JobQueue.enqueue('scan_incoming_folder', { endpointId: ep.id, slug: ep.slug });
-        }
-      }
-
-      // 3. Fetch next job
-      const job = await JobQueue.fetchNext(workerId, launcherOnly);
-      if (!job) {
-        // No pending jobs, sleep 1 second
-        await new Promise(r => setTimeout(r, 1000));
-        continue;
-      }
-
-      console.log(`[Worker] Processing job ${job.id} (${job.type})...`);
-
-      // Heartbeat interval
-      const heartbeatTimer = setInterval(async () => {
-        try {
-          await JobQueue.heartbeat(job.id, workerId);
-        } catch (e) {
-          // ignore
-        }
-      }, 30000);
-
+async function runJob(job: JobRecord): Promise<unknown> {
+  switch (job.type) {
+    case 'build_launcher':
+      reloadPublicConfiguration();
+      return void await buildLauncherArtifact(job.payload.buildId, job.payload.instanceId);
+    case 'import_archive':
       try {
-        switch (job.type) {
-          case 'build_launcher':
-            reloadPublicConfiguration();
-            await buildLauncherArtifact(job.payload.buildId, job.payload.instanceId);
-            break;
-          case 'process_upload_file':
-            await handleProcessUploadFile(job.payload);
-            break;
-          case 'seal_and_build_release':
-            await handleSealAndBuildRelease(job.payload);
-            break;
-          case 'publish_release':
-            await handlePublishRelease(job.payload);
-            break;
-          case 'extract_zip_import':
-            await handleExtractZipImport(job.payload);
-            break;
-          case 'gc_orphan_objects':
-            await handleGarbageCollection();
-            break;
-          case 'scan_incoming_folder':
-            await handleScanIncomingFolder(job.payload);
-            break;
-          default:
-            throw new Error(`Unknown job type: ${job.type}`);
-        }
-
-        clearInterval(heartbeatTimer);
-        await JobQueue.complete(job.id);
-        console.log(`[Worker] Completed job ${job.id}`);
-      } catch (err: any) {
-        clearInterval(heartbeatTimer);
-        console.error(`[Worker] Job ${job.id} failed:`, err.message || err);
-        await JobQueue.fail(job.id, err.message || String(err));
+        return await importArchive(job.payload, (done, total) => JobQueue.progress(job.id, done, total));
+      } finally {
+        if (job.payload.file) await fs.promises.rm(job.payload.file, { force: true });
       }
-    } catch (err) {
-      console.error('[Worker] Loop error:', err);
-      await new Promise(r => setTimeout(r, 2000));
-    }
+    case 'gc_orphan_objects':
+      return handleGarbageCollection();
+    default:
+      throw new Error(`Unknown job type: ${job.type}`);
   }
-
 }
 
-process.on('SIGTERM', () => {
-  console.log('[Worker] Received SIGTERM, gracefully shutting down...');
-  isRunning = false;
-});
+async function runQueue(launcherOnly: boolean) {
+  while (isRunning) {
+    try {
+      const job = await JobQueue.fetchNext(workerId, launcherOnly);
+      if (!job) { await pause(1000); continue; }
+      console.log(`[Worker] ${job.type} ${job.id} started`);
+      const heartbeat = setInterval(() => { JobQueue.heartbeat(job.id, workerId).catch(() => {}); }, 30_000);
+      try {
+        const result = await runJob(job);
+        await JobQueue.complete(job.id, result);
+        console.log(`[Worker] ${job.type} ${job.id} completed`);
+      } catch (error: any) {
+        console.error(`[Worker] ${job.type} ${job.id} failed:`, error.message || error);
+        await JobQueue.fail(job.id, error.message || String(error));
+      } finally {
+        clearInterval(heartbeat);
+      }
+    } catch (error) {
+      console.error('[Worker] Queue error:', error);
+      await pause(2000);
+    }
+  }
+}
 
-process.on('SIGINT', () => {
-  console.log('[Worker] Received SIGINT, gracefully shutting down...');
-  isRunning = false;
-});
+/** Publishes packs in automatic mode once their files stop changing. */
+export async function publishPending(quietSeconds = 20) {
+  const { rows } = await query(
+    `SELECT id, slug, workspace_changed_by FROM endpoints
+     WHERE auto_publish AND auto_publish_pending AND workspace_changed_at < NOW() - make_interval(secs => $1)
+       AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.endpoint_id = endpoints.id AND j.job_type = 'import_archive' AND j.status IN ('pending', 'running'))`,
+    [quietSeconds]);
+  for (const pack of rows) {
+    if (!await mayPublishEndpoint(pack.workspace_changed_by, pack.id)) {
+      await query('UPDATE endpoints SET auto_publish_pending = FALSE WHERE id = $1', [pack.id]);
+      continue;
+    }
+    try {
+      const release = await publishPack(pack.id, pack.workspace_changed_by, { automatic: true });
+      if (release) {
+        console.log(`[Worker] ${pack.slug} published automatically (v${release.version})`);
+        await recordAuditLog(pack.workspace_changed_by, 'publish', 'pack', pack.id, { slug: pack.slug, version: release.version, automatic: true });
+      }
+    } catch (error: any) {
+      console.error(`[Worker] Automatic publication of ${pack.slug} failed:`, error.message);
+      await query('UPDATE endpoints SET auto_publish_pending = FALSE WHERE id = $1', [pack.id]);
+    }
+  }
+}
+
+async function runSchedule() {
+  let lastCleanup = Date.now();
+  let lastRenewal = 0;
+  let lastReload = 0;
+  while (isRunning) {
+    try {
+      const now = Date.now();
+      if (now - lastReload > 30_000) {
+        lastReload = now;
+        reloadPublicConfiguration();
+        await query(`INSERT INTO system_settings (key, value) VALUES ('worker_seen', to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`, [workerId]);
+      }
+      if (now - lastRenewal > 24 * 3600_000) {
+        lastRenewal = now;
+        await renewWindowsRuntimeFeed().catch(error => console.error('[Worker] Launcher update metadata renewal failed:', error.message));
+      }
+      if (now - lastCleanup > 6 * 3600_000) { lastCleanup = now; await JobQueue.enqueue('gc_orphan_objects', {}); }
+      await publishPending();
+    } catch (error) {
+      console.error('[Worker] Schedule error:', error);
+    }
+    await pause(3000);
+  }
+}
 
 if (require.main === module) {
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => {
+    console.log(`[Worker] ${signal} received, stopping after the current job`);
+    isRunning = false;
+  });
   console.log(`[Worker] Started ${workerId}`);
-  Promise.all([runQueue(), runQueue(true)]).then(() => console.log(`[Worker] Stopped ${workerId}`));
+  Promise.all([runQueue(false), runQueue(true), runSchedule()]).then(() => process.exit(0));
 }

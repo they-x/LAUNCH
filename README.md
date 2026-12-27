@@ -1,72 +1,54 @@
-# PackPanel
+# LAUNCH
 
-[Français](README.fr.md) · [Installation](#installation) · [Operations](docs/OPERATIONS.md) · [Validation](docs/TEST_REPORT.md)
+Packs Minecraft et launchers, dans la suite they-x (DISTRACT., CONNECT., ORGANIZE.). Ancien nom : PackPanel.
 
-PackPanel manages Minecraft instances, publishes immutable modpack releases and generates a standalone desktop launcher for each instance. Vanilla, Fabric, Forge, NeoForge and Quilt are resolved through their official catalogs.
+- **Fichiers** : un vrai gestionnaire (glisser-déposer, dossiers, ZIP, éditeur, corbeille annulable) et un accès SFTP sur les mêmes fichiers.
+- **Publier** : les joueurs ne voient rien avant. Chaque publication est une version, on revient en arrière en un clic.
+- **Launcher** : une application Windows, Mac et Linux aux couleurs du pack, qui se met à jour seule.
+- **Équipe** : comptes CONNECT ou locaux, droits par pack, journal.
 
-Players download the launcher from their instance's page, choose an offline nickname and press **Play**. **Settings** contains persistent RAM allocation, additional JVM arguments, access to game files and the game log. The launcher has a custom title bar and a persistent French/English switch. It retrieves pack updates before launching and preserves saves, screenshots and player options. The web panel is also available in French and English.
+Vanilla, Fabric, Forge, NeoForge et Quilt. Compatible MineLaunched.
 
-![PackPanel launcher](docs/screenshots/launcher-en.png)
+[Guide](docs/USER_GUIDE.md) · [Exploitation](docs/OPERATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sécurité](docs/SECURITY.md) · [API](docs/API_SDK_REFERENCE.md) · [Proxy](docs/ZORAXY_CLOUDFLARE.md) · [Changements](CHANGELOG.md)
 
-**Validated release scope: Windows x64, offline authentication.** Minecraft 1.21.1 was actually started with all five engines listed above, including after a pack update. Microsoft authentication is planned for later. Linux/macOS packages can be generated; desktop startup on those platforms is unverified. See the [test report](docs/TEST_REPORT.md) for exact versions and evidence.
+## Installer
 
-## Installation
-
-Use a Linux server with Docker Engine, the Docker Compose plugin, Bash, OpenSSL and curl installed. Run deployment commands as root, or with equivalent Docker and storage permissions. You do not need Node.js on the server: Docker builds the whole project, including the panel and compiled launcher.
+Un serveur Linux avec Docker, Docker Compose, Bash, OpenSSL et curl. Depuis une copie du dépôt :
 
 ```sh
-git clone https://github.com/Lunaris-AC/PackPanel.git
-cd PackPanel
 sudo env ADMIN_FQDN=panel.example.com FILES_FQDN=cdn.example.com bash install.sh
 ```
 
-Replace the example domains with your own. Alternatively, download the source ZIP from GitHub, extract it and run the same installer from its root directory. Keep the private `.env` and storage directory when updating an installation from an archive.
+Le mot de passe du premier compte s’affiche une fois. Ports : **8080** panneau, **8081** fichiers des joueurs, **2222** SFTP. Données : `/srv/packpanel`.
 
-The installer generates private credentials and prints the initial administrator password once. Save it, sign in and complete setup. The default listeners are **8080** for the panel/API and **8081** for public file distribution; storage defaults to `/srv/packpanel`. Configure HTTPS and your two domains using the [reverse proxy guide](docs/ZORAXY_CLOUDFLARE.md). Public addresses are persisted by the setup wizard; an explicit `filesBaseUrl` can be used for a LAN test.
+Mettre à jour : `git pull --ff-only && sudo bash scripts/deploy.sh`.
 
-To update a Git checkout:
+## Connexion avec CONNECT
 
-```sh
-git pull --ff-only origin master
-sudo bash scripts/deploy.sh
-```
+Dans CONNECT, crée le client `launch` avec l’adresse de retour `https://<panneau>/api/auth/callback`, puis remplis dans `.env` : `PANEL_URL`, `CONNECT_URL`, `CONNECT_CLIENT_SECRET`. Le compte local reste utilisable en secours.
 
-Deployment builds images, takes a backup, applies database migrations and checks HTTP services. Read [operations](docs/OPERATIONS.md) for backups, restoration and rollback. Installation does not create reverse proxy or DNS records automatically.
+## Développer
 
-## Development
-
-Use **Node.js 24** and the single lockfile at the repository root:
+Node.js 24, tout depuis la racine :
 
 ```sh
 npm ci
 npm run build
 npm test
-npm audit --audit-level=low
 ```
 
-Build order is protocol, engine, templates, SDK, launcher, backend, frontend. Run workspace installs/builds from the root. See [architecture](docs/ARCHITECTURE.md), [API/SDK reference](docs/API_SDK_REFERENCE.md), [contributing](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
+Interface seule, reliée à une API lancée à part : `LAUNCH_API=http://127.0.0.1:3000 npm run dev -w frontend`.
 
-## Integration checks
-
-Use an **isolated deployment** with a separate database and storage. These checks create and modify disposable instances. Supply an administrator session pair as `PACKPANEL_TOKEN` and the panel URL as `PACKPANEL_API_BASE`:
+Tests sur une installation **jetable** (ils créent et suppriment des packs et des comptes) :
 
 ```sh
-node scripts/check-release.cjs
+# API et SFTP
+PACKPANEL_TEST_URL=http://localhost:8080 PACKPANEL_TEST_LOGIN=admin PACKPANEL_TEST_PASSWORD=… PACKPANEL_TEST_SFTP=localhost:2222 npm test -w backend -- tests/integration
+# Parcours complet au navigateur
+npx playwright install chromium
+PACKPANEL_E2E_URL=http://localhost:8080 PACKPANEL_E2E_PASSWORD=… node --test tests/e2e/launch.test.mjs
 ```
 
-This exercises loader combinations, uploads (direct/TUS/ZIP), worker execution, publication, public file delivery, a Windows launcher build, download and SHA-256. It prints a validation directory containing a private session file and downloaded ZIP. Remove the test instance, endpoint, launcher and published fixture files afterward.
+`frontend/src/socle` est une copie du socle de la suite : on le change dans le dépôt CONNECT, puis on le recopie avec `node socle/sync.mjs <LAUNCH>/frontend`.
 
-On a Windows desktop, set `PACKPANEL_CHECK_DIR` to that directory and run:
-
-```sh
-node scripts/check-downloaded-launcher.cjs
-node scripts/check-loader-startup.cjs
-```
-
-These start the actual downloaded Electron executable and Minecraft, verify RAM/JVM arguments, publish an update, start again and check file cleanup and preservation of player saves. API checks alone do not prove desktop startup.
-
-Browser checks require `npx playwright install chromium`. `check-panel-download.cjs` checks the instance page's Download button. `check-panel-languages.cjs` uses `PACKPANEL_API_BASE` and `PACKPANEL_TOKEN` to check English pages, real instance creation, language persistence and switching back to French without losing form values. `check-permissions.cjs` covers viewer/operator restrictions. `check-release-history.cjs` checks rollback and promotion on the isolated deployment.
-
-## License
-
-[MIT](LICENSE). Report bugs through GitHub Issues with the affected Minecraft/loader versions and sanitized logs. Keep passwords, tokens and private backup archives out of reports; see [security reporting](SECURITY.md).
+Les noms techniques `packpanel` (manifeste `packpanel.json`, conteneurs, base, cookie, variables) restent : les launchers déjà installés en dépendent.

@@ -34,7 +34,7 @@ RUN ln -s backend/dist dist
 ENV NODE_ENV=production APP_DIR=/app
 
 FROM runtime AS api
-EXPOSE 3000
+EXPOSE 3000 2222
 CMD ["node", "dist/api/server.js"]
 
 FROM runtime AS worker
