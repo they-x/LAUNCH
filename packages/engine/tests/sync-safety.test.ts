@@ -11,6 +11,20 @@ describe('Player files and unsafe distribution manifests', () => {
   beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'packpanel-sync-test-')); });
   afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); vi.unstubAllGlobals(); });
   const manifest = (files: any[], cleanupRules: string[] = ['mods']): InstanceManifestV2 => ({ formatVersion: 2, instanceId: '00000000-0000-0000-0000-000000000000', instanceName: 'Test', slug: 'test', minecraftVersion: '1.21.1', loader: { type: 'fabric' }, java: { majorVersion: 21 }, files, protectedPaths: [], cleanupRules, updatedAt: new Date().toISOString() });
+  it('preserves unbound keys and excluded mod preferences during updates and cleanup', async () => {
+    fs.mkdirSync(path.join(dir, 'config', 'jei'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'options.txt'), 'key_key.ftbultimine:key.keyboard.unknown');
+    fs.writeFileSync(path.join(dir, 'config', 'ftbultimine-client.snbt'), '{ shape: "custom" }');
+    fs.writeFileSync(path.join(dir, 'config', 'jei', 'bookmarks.ini'), 'player bookmarks');
+    const pack = manifest([{ path: 'config/ftbultimine-client.snbt', policy: 'required' }], ['config']);
+    pack.protectedPaths = ['config/ftbultimine-client.snbt', 'config/jei/'];
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
+    await new InstanceSynchronizer(dir).sync(pack);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(fs.readFileSync(path.join(dir, 'options.txt'), 'utf8')).toContain('key.keyboard.unknown');
+    expect(fs.readFileSync(path.join(dir, 'config', 'ftbultimine-client.snbt'), 'utf8')).toBe('{ shape: "custom" }');
+    expect(fs.readFileSync(path.join(dir, 'config', 'jei', 'bookmarks.ini'), 'utf8')).toBe('player bookmarks');
+  });
   it('rejects traversal before making a download or cleanup', async () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     await expect(new InstanceSynchronizer(dir).sync(manifest([{ path: '../escape.txt' }]))).rejects.toThrow();

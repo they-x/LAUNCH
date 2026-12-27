@@ -1,24 +1,72 @@
-@import "tailwindcss";
-@config "../tailwind.config.js";
-@custom-variant dark (&:where(.dark, .dark *));
+@import 'tailwindcss';
+@import './socle/fonts.css';
+@import './socle/tokens.css';
+@import './socle/theme.css';
 
-@layer base {
-  body {
-    @apply transition-colors duration-200;
+@layer components {
+  /* Un long texte se coupe au lieu d'élargir la page */
+  .grid > * {
+    min-width: 0;
+  }
+  /* Longue liste : les lignes hors de l'écran ne sont pas dessinées */
+  .file-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 48px;
+  }
+  .field {
+    height: 44px;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-sunk);
+    padding: 0 14px;
+    font-size: 15px;
+  }
+  textarea.field {
+    height: auto;
+    padding-block: 10px;
+  }
+  .field:hover {
+    border-color: var(--border-strong);
+  }
+  .field:focus-visible {
+    outline: none;
+    border-color: var(--text);
+  }
+  .field:disabled {
+    opacity: 0.5;
+  }
+  .field::placeholder {
+    color: var(--text-faint);
+  }
+  select.field {
+    appearance: none;
+    padding-right: 36px;
+    background: var(--bg-sunk)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")
+      no-repeat right 12px center;
+  }
+  @media (max-width: 767px) {
+    /* Sous 16 px, un téléphone zoome sur le champ */
+    .field {
+      font-size: 16px;
+    }
   }
 }
 
-/* Custom scrollbars */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+/* Rien ne se pose sur la barre du bas (sélection, enregistrement) */
+body:has(.bottom-bar) .toasts {
+  bottom: 88px;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
+@media (max-width: 1023px) {
+  body:has(.bottom-bar) .uploads {
+    bottom: 88px;
+  }
 }
-::-webkit-scrollbar-thumb {
-  @apply bg-slate-300 dark:bg-slate-700 rounded-full;
-}
-::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-400 dark:bg-slate-600;
+@media (max-width: 767px) {
+  body:has(.uploads) .toasts,
+  body:has(.bottom-bar) .toasts {
+    bottom: 148px;
+  }
 }

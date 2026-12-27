@@ -50,7 +50,7 @@ export async function appendDesktopRuntime(archive: any, target: 'windows' | 'li
   if (runtime) archive.append(JSON.stringify(runtime), { name: appRoot + 'launcher-runtime.json' });
   archive.directory(path.join(launcherDir, 'dist'), appRoot + 'dist');
   for (const pkg of ['@packpanel/engine', '@packpanel/protocol', 'adm-zip', 'zod', 'yauzl', 'pend']) {
-    const packageDir = path.dirname(require.resolve(pkg + '/package.json'));
+    const packageDir = path.dirname(require.resolve(pkg + '/package.json', { paths: [launcherDir] }));
     if (pkg.startsWith('@packpanel/')) {
       archive.file(path.join(packageDir, 'package.json'), { name: appRoot + 'node_modules/' + pkg + '/package.json' });
       archive.directory(path.join(packageDir, 'dist'), appRoot + 'node_modules/' + pkg + '/dist');

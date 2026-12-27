@@ -1,61 +1,12 @@
-# Sécurité et permissions
+# Sécurité
 
-## Administration
+- **Comptes** : avec CONNECT, aucun compte local (connexion, création et changement de mot de passe sont refusés par le serveur). Sans CONNECT : mots de passe Argon2id, double vérification, sessions en cookie HttpOnly dont seule l’empreinte est en base. Changer de mot de passe déconnecte les autres appareils.
+- **CONNECT** : OpenID Connect avec PKCE, `state` et `nonce`. LAUNCH vérifie régulièrement que le compte a toujours accès ; sinon ses sessions et son SFTP s’arrêtent.
+- **Droits** : toute l’équipe voit les packs. Changer et publier se donnent pack par pack. Tout est vérifié par le serveur, en web comme en SFTP.
+- **SFTP** : mot de passe à usage unique (10 minutes, puis réservé au logiciel et à l’adresse qui l’ont utilisé), mot de passe permanent à part, ou clé SSH. Pas de shell, pas de tunnel, uniquement les fichiers des packs. Les essais ratés sont limités.
+- **Requêtes** : une modification venue d’une autre origine est refusée.
+- **Fichiers** : chemins normalisés, pas de sortie du pack ; archives limitées en nombre et en taille ; les images SVG sont servies dans un bac à sable.
+- **Entrée publique (8081)** : versions publiées, page des joueurs et leurs téléchargements. Jamais l’API du panneau.
+- **Launcher** : isolation de contexte et bac à sable Electron, téléchargements vérifiés, mises à jour signées.
 
-Les mots de passe sont hachés avec Argon2id. Les sessions utilisent un identifiant
-et un jeton aléatoire dont seule l’empreinte est conservée en base. Les entrées
-malformées sont rejetées. Les changements de mot de passe révoquent les autres
-sessions du compte.
-
-Sur HTTPS, le navigateur utilise un cookie HttpOnly, Secure et SameSite. Les
-clients API peuvent demander un jeton Bearer. Le panneau HTTP en LAN garde ce
-jeton dans le navigateur pour les environnements de test. L’administration
-exposée sur Internet doit utiliser HTTPS.
-
-Les requêtes mutantes avec une origine ou un referer non autorisé sont refusées.
-Les clients API authentifiés peuvent envoyer des requêtes sans ces en-têtes.
-La configuration des domaines est persistée par une route réservée à
-l’administrateur. La distribution publique sur le port 8081 expose des fichiers
-statiques, la page joueur et ses seules routes de téléchargement. Les routes
-d’administration restent sur le listener du panneau.
-
-## Rôles
-
-- **Lecteur** : consultation, sans modification ni publication.
-- **Opérateur** : les modifications d’une instance ou de ses fichiers exigent
-  `can_write` sur son endpoint ; publication, rollback et promotion exigent
-  `can_publish`. La promotion vérifie aussi les droits sur la cible.
-- **Administrateur** : gestion des utilisateurs, configuration système et
-  annulation des tâches, avec accès complet aux endpoints.
-
-Les permissions sont vérifiées côté serveur, y compris pour les publications
-immédiates depuis l’éditeur et les uploads TUS. Les tests réels couvrent les
-refus lecteur/opérateur, les droits d’écriture sans publication et les variantes
-d’URL avec une chaîne de requête.
-
-## Fichiers et client
-
-Les uploads sont associés à une session ouverte appartenant au bon utilisateur
-et endpoint. Les chemins sont normalisés et validés ; l’extraction ZIP limite
-le nombre de fichiers et le volume extrait. Les objets sont hachés avant
-publication. Les versions publiées utilisent des fichiers CAS et des manifestes
-dont les adresses correspondent à l’endpoint cible.
-
-Le moteur du launcher valide les chemins, refuse les sorties du dossier de jeu
-et les liens symboliques dangereux, vérifie les téléchargements et conserve
-l’ancien fichier si un transfert est corrompu. Les dossiers et fichiers
-personnels obligatoirement protégés restent protégés même si le manifeste
-omet cette règle. Le ramasse-miettes prend en compte les versions, uploads,
-historiques et références aux images avant de supprimer un objet.
-
-Le renderer Electron utilise contextIsolation, sandbox et aucune intégration
-Node.js. Son accès passe par des opérations IPC limitées ; ouvrir les fichiers
-du jeu ouvre uniquement le dossier de l’instance embarquée. La navigation et
-les liens externes sont limités aux liens web prévus.
-
-Les scripts de sauvegarde stockent base, fichiers, builds et environnement dans
-des archives privées. Les secrets, mots de passe et sessions de validation
-ne doivent pas être consignés dans les documents du dépôt.
-
-Ces contrôles décrivent l’implémentation et la [validation effectuée](TEST_REPORT.md).
-Le mode joueur validé est offline ; il ne fournit pas une identité Microsoft.
+Ne jamais mettre dans le dépôt : `.env`, `.packpanel-signing/`, sauvegardes, journaux de joueurs. Signaler une faille : [SECURITY.md](../SECURITY.md).

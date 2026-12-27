@@ -4,6 +4,8 @@ Use Node.js 24. From the repository root, run `npm ci`, `npm run build`, `npm te
 
 For a pull request, explain the affected behavior and include relevant validation. Report Minecraft and loader versions for catalog/runtime problems. Launcher changes should be checked using a generated, downloaded executable, including a second launch after an update. Use separate database/storage for integration fixtures; never run destructive checks against a live player pack.
 
-Panel text lives in `frontend/src/i18n`: existing navigation dictionaries and source-message pairs `[French, English]`. Add both languages, retain substitution placeholders, and check language switching and persisted preferences. User-provided names, paths and pack descriptions should be preserved. The unit suite checks dictionary coverage and API-error translation; `scripts/check-panel-languages.cjs` exercises the actual browser workflow.
+The panel is in French and follows the suite's guide (CONNECT, `socle/GUIDE.md`): short sentences, informal address, kit components first. Never edit `frontend/src/socle` here. Only the player page (`frontend/src/features/play`) and the desktop launcher are bilingual.
+
+Any change to a page must keep `tests/e2e/launch.test.mjs` green against a disposable installation; it drives a real browser and a real SFTP client.
 
 Keep `.env`, tokens, passwords, private logs, backups and player data out of commits and issues. For security issues, follow [SECURITY.md](SECURITY.md). The current desktop validation scope is Windows x64 with offline authentication; identify other platforms as unverified until tested.

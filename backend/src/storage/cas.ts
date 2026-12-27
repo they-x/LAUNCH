@@ -33,7 +33,7 @@ export async function storeBufferInCas(buffer: Buffer, sha256: string, sha1: str
   await query(
     `INSERT INTO objects (sha256, sha1, size_bytes, storage_rel_path, ref_count)
      VALUES ($1, $2, $3, $4, 1)
-     ON CONFLICT (sha256) DO UPDATE SET ref_count = objects.ref_count + 1`,
+     ON CONFLICT (sha256) DO UPDATE SET ref_count = objects.ref_count + 1, created_at = NOW()`,
     [sha256, sha1, buffer.length, relPath]
   );
 }
@@ -61,11 +61,13 @@ export async function storeObjectFromPath(
 
   // Check if object already exists in database
   const existing = await query(
-    'SELECT sha256, sha1, size_bytes, mime_type, storage_rel_path FROM objects WHERE sha256 = $1',
+    // Refreshing the date keeps cleanup away until the new reference is saved.
+    `UPDATE objects SET created_at = NOW() WHERE sha256 = $1
+     RETURNING sha256, sha1, size_bytes, mime_type, storage_rel_path`,
     [hashes.sha256]
   );
 
-  if (existing.rows.length > 0) {
+  if (existing.rows.length > 0 && fs.existsSync(targetPath)) {
     // Already stored in CAS! Deduplication hit.
     // Clean up temporary file
     try {

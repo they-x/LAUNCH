@@ -1,152 +1,105 @@
+import { requireWorkspaces } from '../packs/workspace';
 import Fastify from 'fastify';
-import cors from '@fastify/cors';
 import cookie from '@fastify/cookie';
-import multipart from '@fastify/multipart';
+import type { Server as SftpServer } from 'ssh2';
 import { config } from '../config';
 import { query } from '../db';
-import { sseManager } from './sse';
+import { authenticateRequest, enforceOriginCheck } from '../auth/middleware';
+import { checkConnectAccess, suiteApps } from '../auth/connect';
+import { liveUpdates } from './sse';
 import { authRoutes } from './routes/auth';
-import { endpointRoutes } from './routes/endpoints';
-import { uploadRoutes, tusServer, authorizeTusRequest } from './routes/uploads';
-import { explorerRoutes } from './routes/explorer';
-import { versionRoutes } from './routes/versions';
-import { jobRoutes } from './routes/jobs';
-import { statsRoutes } from './routes/stats';
+import { accountRoutes } from './routes/account';
 import { userRoutes } from './routes/users';
-import { instanceRoutes } from './routes/instances';
-import { launcherRoutes } from './routes/launchers';
 import { catalogRoutes } from './routes/catalog';
 import { systemRoutes } from './routes/system';
+import { compatibilityRoutes } from './routes/compat';
 import { playerServicesRoutes } from './routes/player-services';
 import { playerRoutes } from './routes/player';
-
-import { authenticateRequest, enforceOriginCheck, isAllowedOrigin } from '../auth/middleware';
+import { packRoutes } from './packs/packs';
+import { fileRoutes } from './packs/files';
+import { launcherRoutes, mediaRoutes } from './packs/launcher';
+import { startSftpServer } from '../sftp/server';
 
 const server = Fastify({
   trustProxy: true,
-  logger: {
-    level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
-  },
-  bodyLimit: 100 * 1024 * 1024, // 100MB JSON limit
+  logger: { level: process.env.NODE_ENV === 'production' ? 'info' : 'warn' },
+  bodyLimit: 10 * 1024 * 1024,
+  // Large transfers have no fixed duration.
+  requestTimeout: 0
 });
 
 async function main() {
-  // 1. Core plugins
-  await server.register(cors, {
-    origin: (origin, cb) => {
-      if (!origin || isAllowedOrigin(origin)) {
-        return cb(null, true);
-      }
-      return cb(Object.assign(new Error('Origine non autorisée par la politique CORS'), { statusCode: 403 }), false);
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Tus-Resumable', 'Upload-Length', 'Upload-Metadata', 'Upload-Offset', 'X-Requested-With'],
-    exposedHeaders: ['Upload-Offset', 'Location', 'Upload-Length', 'Tus-Version', 'Tus-Resumable', 'Tus-Max-Size', 'Tus-Extension']
-  });
-
-  await server.register(cookie, {
-    secret: config.SESSION_SECRET,
-    parseOptions: {}
-  });
-
-  await server.register(multipart, {
-    limits: {
-      fileSize: 2 * 1024 * 1024 * 1024, // 2 GB per direct file/archive upload
-      files: 100
-    }
-  });
-
-  // Global CSRF / Origin enforcement on state-modifying requests
+  await server.register(cookie, { secret: config.SESSION_SECRET });
   server.addHook('preHandler', enforceOriginCheck);
 
-  // 2. Healthcheck
+  server.setErrorHandler((error, request, reply) => {
+    const err = error as Error & { statusCode?: number; code?: string };
+    if (err.name === 'PackError') return reply.status(err.statusCode!).send({ error: err.message, code: err.code });
+    if (err.code === '22P02' && err.message.includes('type uuid')) return reply.status(400).send({ error: 'Identifiant invalide' });
+    if (err.code === '23505') return reply.status(409).send({ error: 'Cette valeur est déjà utilisée.' });
+    if (err.code === 'ENOSPC') {
+      request.log.error({ err }, 'Disk full');
+      return reply.status(507).send({ error: 'Le disque du serveur est plein.' });
+    }
+    if (err.code === 'FST_ERR_CTP_BODY_TOO_LARGE') return reply.status(413).send({ error: 'Fichier trop volumineux' });
+    const statusCode = err.statusCode || 500;
+    if (statusCode >= 500) request.log.error({ err }, 'Request failed');
+    return reply.status(statusCode).send({ error: statusCode >= 500 ? 'Erreur interne du serveur' : err.message });
+  });
+
   server.get('/api/health', async (req, reply) => {
     try { await query('SELECT 1'); }
     catch (error) {
       req.log.error({ err: error }, 'Database readiness check failed');
       return reply.status(503).send({ status: 'unavailable' });
     }
-    return reply.send({
-      status: 'ok',
-      version: '2.0.0',
-      timestamp: new Date().toISOString()
-    });
+    return { status: 'ok', version: '3.0.0', timestamp: new Date().toISOString() };
   });
+  server.get('/api/events', { preHandler: [authenticateRequest] }, async (req, reply) => liveUpdates.add(req, reply));
 
-  // 3. Server-Sent Events (SSE) stream for live updates (authenticated)
-  server.get('/api/events', {
-    preHandler: [authenticateRequest]
-  }, async (req, reply) => {
-    return sseManager.addClient(req, reply);
-  });
+  server.get('/api/suite/apps', { preHandler: [authenticateRequest] }, async (req, reply) =>
+    reply.header('Cache-Control', 'private, no-store').send({ apps: await suiteApps(req.user!.userId) }));
 
-  // 4. TUS Resumable Upload Handlers (authenticated)
-  server.addContentTypeParser('application/offset+octet-stream', (_request, payload, done) => done(null, payload));
-  const handleTus = async (req: any, reply: any) => {
-    reply.hijack();
-    tusServer.handle(req.raw, reply.raw);
-  };
-
-  server.all('/api/uploads/tus', { preHandler: [authenticateRequest, authorizeTusRequest] }, handleTus);
-  server.all('/api/uploads/tus/*', { preHandler: [authenticateRequest, authorizeTusRequest] }, handleTus);
-
-  // 5. Register modular API routes
   await server.register(authRoutes, { prefix: '/api/auth' });
-  await server.register(endpointRoutes, { prefix: '/api/endpoints' });
-  await server.register(uploadRoutes, { prefix: '/api' });
-  await server.register(explorerRoutes, { prefix: '/api' });
-  await server.register(versionRoutes, { prefix: '/api' });
-  await server.register(jobRoutes, { prefix: '/api' });
-  await server.register(statsRoutes, { prefix: '/api' });
+  await server.register(accountRoutes, { prefix: '/api/account' });
   await server.register(userRoutes, { prefix: '/api' });
-  await server.register(instanceRoutes, { prefix: '/api/v2' });
+  await server.register(systemRoutes, { prefix: '/api/system' });
+  await server.register(async packs => {
+    packs.addHook('preHandler', authenticateRequest);
+    await packs.register(packRoutes);
+    await packs.register(fileRoutes);
+    await packs.register(launcherRoutes);
+  }, { prefix: '/api/packs' });
+  await server.register(catalogRoutes, { prefix: '/api/v2' });
+  await server.register(mediaRoutes, { prefix: '/api/v2' });
   await server.register(playerRoutes, { prefix: '/api/v2' });
   await server.register(playerServicesRoutes, { prefix: '/api/v2/player-services' });
-  await server.register(launcherRoutes, { prefix: '/api/v2' });
-  await server.register(catalogRoutes, { prefix: '/api/v2' });
-  await server.register(systemRoutes, { prefix: '/api/system' });
+  await server.register(compatibilityRoutes, { prefix: '/api/v2' });
 
-  // Custom global error handler
-  server.setErrorHandler((error, request, reply) => {
-    const err = error as Error & { statusCode?: number; code?: string };
-    if (err.name === 'InvalidPathError' || err.statusCode === 400) {
-      return reply.status(400).send({ error: err.message });
-    }
-    if (err.code === '22P02' && err.message.includes('type uuid')) {
-      return reply.status(400).send({ error: 'Identifiant invalide' });
-    }
-    if (err.code === '23505') {
-      return reply.status(409).send({ error: 'Cette valeur est déjà utilisée.' });
-    }
-    const statusCode = err.statusCode || 500;
-    if (statusCode >= 500) request.log.error({ err }, 'Request failed');
-    return reply.status(statusCode).send({
-      error: statusCode >= 500 ? 'Erreur interne du serveur' : err.message
-    });
-  });
-
-  // 6. Graceful shutdown
+  let sftp: SftpServer | null = null;
+  let stopping = false;
   const shutdown = async (signal: string) => {
-    server.log.info(`Signal de terminaison ${signal} reçu, arrêt en cours...`);
-    sseManager.closeAll();
+    if (stopping) return;
+    stopping = true;
+    server.log.info(`${signal} received, stopping`);
+    liveUpdates.stop();
+    sftp?.close();
+    setTimeout(() => process.exit(0), 8000).unref();
     await server.close();
     process.exit(0);
   };
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
 
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
-
-  try {
-    const address = await server.listen({
-      port: config.PORT,
-      host: config.HOST
-    });
-    server.log.info(`PackPanel API opérationnelle sur ${address}`);
-  } catch (err) {
-    server.log.error(err);
-    process.exit(1);
-  }
+  await requireWorkspaces();
+  liveUpdates.start();
+  setInterval(() => void checkConnectAccess().catch(error => server.log.warn({ err: error }, 'CONNECT. access check failed')), config.CONNECT_CHECK_SECONDS * 1000).unref();
+  await server.listen({ port: config.PORT, host: config.HOST });
+  // The panel stays usable when only the SFTP port is taken.
+  if (config.SFTP_PORT) sftp = await startSftpServer(server.log).catch(error => { server.log.error({ err: error }, 'SFTP server unavailable'); return null; });
 }
 
-main();
+main().catch(error => {
+  server.log.error(error);
+  process.exit(1);
+});

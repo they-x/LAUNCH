@@ -1,82 +1,63 @@
-import { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { Client } from 'pg';
+import { config } from '../config';
 
-interface SSEClient {
-  id: string;
-  reply: FastifyReply;
-  userId: string;
-}
+/** Sends every change made by any PackPanel process to the open pages. */
+class LiveUpdates {
+  private replies = new Set<FastifyReply>();
+  private listener: Client | null = null;
+  private stopped = false;
+  private heartbeat?: NodeJS.Timeout;
 
-class SSEManager {
-  private clients: Map<string, SSEClient> = new Map();
-
-  addClient(req: FastifyRequest, reply: FastifyReply) {
-    const clientId = `client_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-    const userId = (req as any).user?.userId || 'anonymous';
-
-    reply.raw.setHeader('Content-Type', 'text/event-stream');
-    reply.raw.setHeader('Cache-Control', 'no-cache, no-transform');
-    reply.raw.setHeader('Connection', 'keep-alive');
-    reply.raw.setHeader('X-Accel-Buffering', 'no');
-    reply.raw.flushHeaders();
-
-    this.clients.set(clientId, { id: clientId, reply, userId });
-
-    // Send initial connected event
-    this.sendToClient(clientId, 'connected', { status: 'ok', timestamp: Date.now() });
-
-    // Handle client disconnect
-    reply.raw.on('close', () => {
-      this.clients.delete(clientId);
-    });
+  start() {
+    this.heartbeat = setInterval(() => this.write(': ping\n\n'), 20_000);
+    void this.listen();
   }
 
-  sendToClient(clientId: string, event: string, data: any) {
-    const client = this.clients.get(clientId);
-    if (!client) return;
-
+  private async listen(): Promise<void> {
+    if (this.stopped) return;
+    const client = new Client({ connectionString: config.DATABASE_URL, keepAlive: true });
+    const retry = () => {
+      if (this.listener !== client) return;
+      this.listener = null;
+      client.end().catch(() => {});
+      setTimeout(() => void this.listen(), 2000).unref();
+    };
+    this.listener = client;
+    client.on('error', retry);
+    client.on('end', retry);
+    client.on('notification', message => this.write(`event: change\ndata: ${message.payload}\n\n`));
     try {
-      client.reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    } catch (e) {
-      this.clients.delete(clientId);
-    }
+      await client.connect();
+      await client.query('LISTEN packpanel');
+      // Pages reload once, in case something changed while disconnected.
+      this.write('event: change\ndata: {"type":"all"}\n\n');
+    } catch { retry(); }
   }
 
-  broadcast(event: string, data: any) {
-    const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const [id, client] of this.clients.entries()) {
-      try {
-        client.reply.raw.write(payload);
-      } catch (e) {
-        this.clients.delete(id);
-      }
-    }
+  add(req: FastifyRequest, reply: FastifyReply) {
+    reply.hijack();
+    reply.raw.writeHead(200, {
+      'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no'
+    });
+    reply.raw.write('event: ready\ndata: {}\n\n');
+    this.replies.add(reply);
+    reply.raw.on('close', () => this.replies.delete(reply));
   }
 
-  closeAll() {
-    for (const [id, client] of this.clients.entries()) {
-      try {
-        client.reply.raw.end();
-      } catch (e) {
-        // ignore
-      }
-    }
-    this.clients.clear();
+  private write(payload: string) {
+    for (const reply of this.replies) reply.raw.write(payload);
   }
 
-  // Periodic heartbeat every 20 seconds to prevent proxy / Zoraxy / browser timeouts
-  startHeartbeat() {
-    setInterval(() => {
-      const ping = `: heartbeat ${Date.now()}\n\n`;
-      for (const [id, client] of this.clients.entries()) {
-        try {
-          client.reply.raw.write(ping);
-        } catch (e) {
-          this.clients.delete(id);
-        }
-      }
-    }, 20000);
+  stop() {
+    this.stopped = true;
+    clearInterval(this.heartbeat);
+    for (const reply of this.replies) reply.raw.end();
+    this.replies.clear();
+    const client = this.listener;
+    this.listener = null;
+    void client?.end().catch(() => {});
   }
 }
 
-export const sseManager = new SSEManager();
-sseManager.startHeartbeat();
+export const liveUpdates = new LiveUpdates();

@@ -9,9 +9,11 @@ Use two domains, for example `panel.example.com` and `cdn.example.com`, with val
 
 ## Zoraxy or another reverse proxy
 
-Preserve the original Host header, including a nonstandard port where applicable, and forward the usual proxy headers. Permit long-lived server events and resumable TUS uploads on the panel route. Set upload limits and timeouts to match the packs you distribute. The public route must target the file listener; keep the two upstreams separate.
+Preserve the original Host header, including a nonstandard port where applicable, and forward the usual proxy headers. Permit long-lived server events and chunked uploads on the panel route. Set upload limits and timeouts to match the packs you distribute. The public route must target the file listener; keep the two upstreams separate.
 
-Set these domains in `.env` before installation, or update them in the panel's setup wizard. The configured files URL is embedded in published manifests and launcher configurations. A plain HTTP URL with a port is supported for isolated LAN validation.
+Set these domains in `.env` before installation, or update them in the panel under *Système*. The configured files URL is embedded in published manifests and launcher configurations. A plain HTTP URL with a port is supported for isolated LAN validation.
+
+SFTP (port 2222) does not go through an HTTP proxy: point its host name directly at the server.
 
 ## Cloudflare or another cache
 
@@ -38,4 +40,4 @@ bash scripts/verify-proxy.sh \
   https://cdn.example.com/example-pack/releases/RELEASE_ID/config/example.txt
 ```
 
-The release file must exist and contain at least five bytes for the range check. This verifies health, a JSON manifest, cache policy and HTTP Range through the proxy. Desktop validation should additionally download the generated launcher and start the game using the public distribution domain. See [release checks](../README.md#integration-checks).
+The release file must exist and contain at least five bytes for the range check. This verifies health, a JSON manifest, cache policy and HTTP Range through the proxy. Desktop validation should additionally download the generated launcher and start the game using the public distribution domain.

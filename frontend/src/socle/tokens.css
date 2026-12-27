@@ -1,0 +1,71 @@
+/* Socle de la suite They X. (CONNECT., DISTRACT, ORGANIZE.) : seule source des couleurs, mouvements et marges.
+   Référence : DISTRACT. Noir, blanc, rouge de la flamme #E52222. Une app ne redéfinit que sa mise en page (--nav-w…). */
+:root {
+  --bg: #000000;
+  --bg-raised: #111111;
+  --bg-sunk: #0a0a0a;
+  --bg-pill: #1c1c1c;
+  --text: #ffffff;
+  --text-muted: rgba(255, 255, 255, 0.62);
+  --text-faint: rgba(255, 255, 255, 0.42);
+  --accent: #e52222;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(229, 34, 34, 0.14);
+  --accent-ring: rgba(229, 34, 34, 0.28);
+  --glass: #111111;
+  --glass-strong: #1a1a1a;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --track: rgba(255, 255, 255, 0.16);
+  --marker: rgba(237, 240, 234, 0.35);
+  --overlay: rgba(10, 10, 10, 0.78);
+  --scrim: rgba(8, 8, 8, 0.82);
+  --floating: #0d0d0d;
+  /* Fond du menu latéral flottant */
+  --nav-bg: #0b0b0b;
+  --ok: #3ccf7a;
+  --online: #4ade80;
+  --danger: #f0a3b5;
+  --danger-strong: #ff8a8a;
+  --halo-2: #2c47c9;
+  --halo-video: #d9774a;
+  --halo-music: #6b3fd1;
+  --halo-books: #b0436b;
+  --halo-games: #1f8f8a;
+  --dot: rgba(255, 255, 255, 0.07);
+
+  --shadow-hero: none;
+  --shadow-float: none;
+
+  --ease-bounce: cubic-bezier(0.2, 1.25, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Rayons : 10 px pour les surfaces, 8 px pour les boutons et pastilles, 6 px pour les petits éléments */
+  --radius: 10px;
+  --radius-md: 8px;
+  --radius-sm: 6px;
+
+  /* Marges de page : 56 px, 40 px sous 1280 px, 18 px sous 768 px */
+  --page-x: 56px;
+  --page-top: 36px;
+  /* Hauteur de l'en-tête de page (titre et actions transverses) */
+  --orb: 60px;
+  /* Largeur réservée au menu latéral, écart compris : posée par SuiteNav (0 sur téléphone ou sans menu) */
+  --nav-w: 0px;
+  /* Écart entre le menu flottant et les bords de la fenêtre */
+  --nav-gap: 12px;
+}
+
+@media (max-width: 1279px) {
+  :root {
+    --page-x: 40px;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --page-x: 18px;
+    --page-top: 18px;
+    --orb: 52px;
+  }
+}

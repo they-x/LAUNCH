@@ -1,8 +1,9 @@
-import { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { query } from '../../db';
 import { verifyPassword, hashPassword } from '../../auth/argon2';
 import { createSession, revokeSession, revokeAllUserSessionsExcept, SESSION_COOKIE_NAME } from '../../auth/tokens';
+import { connectEnabled, finishSignIn, panelUrl, readFlow, rememberAccount, safeNext, signFlow, signOutUrl, startSignIn } from '../../auth/connect';
 import { authenticateRequest, recordAuditLog } from '../../auth/middleware';
 import {
   generateTotpSecret,
@@ -13,6 +14,18 @@ import {
   verifyRecoveryCode
 } from '../../auth/totp';
 
+const FLOW_COOKIE = 'launch_connect';
+const isSecure = (req: FastifyRequest) => req.protocol === 'https' || Boolean(req.headers.origin?.startsWith('https:'));
+async function openSession(req: FastifyRequest, reply: FastifyReply, userId: string, idToken?: string) {
+  const { sessionId, token } = await createSession(userId, req.ip, req.headers['user-agent'], idToken);
+  reply.setCookie(SESSION_COOKIE_NAME, `${sessionId}:${token}`, {
+    path: '/', httpOnly: true, sameSite: 'lax', maxAge: 7 * 24 * 60 * 60,
+    // The panel also works on a local network without HTTPS.
+    secure: isSecure(req)
+  });
+  return `${sessionId}:${token}`;
+}
+
 interface LoginRateLimit {
   attempts: number;
   blockedUntil: number;
@@ -20,8 +33,48 @@ interface LoginRateLimit {
 const loginRateLimitMap = new Map<string, LoginRateLimit>();
 
 export async function authRoutes(fastify: FastifyInstance) {
+  fastify.get('/options', async () => ({ connect: connectEnabled() }));
+
+  fastify.get('/connect', async (req, reply) => {
+    const next = safeNext((req.query as { next?: string }).next);
+    if (!connectEnabled()) return reply.redirect('/login');
+    // CONNECT. always returns to the main address, so the sign-in must start there too.
+    if (new URL(panelUrl()).host !== req.host) return reply.redirect(`${panelUrl()}/api/auth/connect?next=${encodeURIComponent(next)}`);
+    try {
+      const { url, flow } = await startSignIn(next);
+      reply.setCookie(FLOW_COOKIE, signFlow(flow), { path: '/api/auth', httpOnly: true, sameSite: 'lax', maxAge: 600, secure: panelUrl().startsWith('https:') });
+      return reply.header('Cache-Control', 'no-store').redirect(url);
+    } catch (error) {
+      req.log.warn({ err: error }, 'CONNECT. unavailable');
+      return reply.redirect('/login?error=connect');
+    }
+  });
+
+  fastify.get('/callback', async (req, reply) => {
+    const { code, state, error } = req.query as { code?: string; state?: string; error?: string };
+    const flow = readFlow(req.cookies[FLOW_COOKIE]);
+    reply.clearCookie(FLOW_COOKIE, { path: '/api/auth' }).header('Cache-Control', 'no-store');
+    if (error) return reply.redirect(`/login?error=${error === 'access_denied' ? 'access_denied' : 'connect'}`);
+    if (!flow || !code || state !== flow.state) return reply.redirect('/login?error=state');
+    try {
+      const { claims, idToken } = await finishSignIn(code, flow);
+      const account = await rememberAccount(claims);
+      await openSession(req, reply, account.id, idToken);
+      await recordAuditLog(account.id, 'login', 'user', account.id, { username: account.username, connect: true }, req.ip);
+      return reply.redirect(flow.next);
+    } catch (failure) {
+      req.log.warn({ err: failure }, 'CONNECT. sign-in refused');
+      return reply.redirect('/login?error=connect');
+    }
+  });
+
+  // With CONNECT. there are no local accounts: no password sign-in, no password or second step to manage here.
+  const localOnly = async (_req: FastifyRequest, reply: FastifyReply) => {
+    if (connectEnabled()) return reply.status(403).send({ error: 'La connexion se fait avec CONNECT.' });
+  };
+
   // Login
-  fastify.post('/login', async (req, reply) => {
+  fastify.post('/login', { preHandler: [localOnly] }, async (req, reply) => {
     const ip = req.ip;
     const now = Date.now();
     const rate = loginRateLimitMap.get(ip);
@@ -29,7 +82,7 @@ export async function authRoutes(fastify: FastifyInstance) {
       const waitSec = Math.ceil((rate.blockedUntil - now) / 1000);
       reply.header('Retry-After', waitSec);
       return reply.status(429).send({
-        error: `Trop de tentatives de connexion infructueuses. Veuillez réessayer dans ${waitSec} secondes.`
+        error: `Trop d’essais. Réessaie dans ${waitSec} secondes.`
       });
     }
 
@@ -100,17 +153,7 @@ export async function authRoutes(fastify: FastifyInstance) {
     // Login success: reset rate limit counter
     loginRateLimitMap.delete(ip);
 
-    const ua = req.headers['user-agent'];
-    const { sessionId, token } = await createSession(user.id, ip, ua);
-
-    // Set HttpOnly, SameSite=Lax cookie
-    reply.setCookie(SESSION_COOKIE_NAME, `${sessionId}:${token}`, {
-      path: '/',
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60, // 7 days
-    });
+    const token = await openSession(req, reply, user.id);
 
     await query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]);
     await recordAuditLog(user.id, 'login', 'user', user.id, { username, twoFactorUsed: user.totp_enabled }, ip);
@@ -122,24 +165,23 @@ export async function authRoutes(fastify: FastifyInstance) {
         role: user.role,
         totp_enabled: user.totp_enabled
       },
-      ...(cookieOnly ? {} : { token: `${sessionId}:${token}` })
+      ...(cookieOnly ? {} : { token })
     });
   });
 
   // Logout
   fastify.post('/logout', { preHandler: [authenticateRequest] }, async (req, reply) => {
-    if (req.user) {
-      await revokeSession(req.user.sessionId);
-      await recordAuditLog(req.user.userId, 'logout', 'user', req.user.userId, {}, req.ip);
-    }
+    const { rows: [row] } = await query('SELECT s.id_token, u.connect_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = $1', [req.user!.sessionId]);
+    await revokeSession(req.user!.sessionId);
+    await recordAuditLog(req.user!.userId, 'logout', 'user', req.user!.userId, {}, req.ip);
 
     reply.clearCookie(SESSION_COOKIE_NAME, { path: '/' });
-    return reply.send({ success: true });
+    return reply.send({ success: true, url: row?.connect_id && connectEnabled() ? await signOutUrl(row.id_token) : '/login?out=1' });
   });
 
   // Me (current authenticated user)
   fastify.get('/me', { preHandler: [authenticateRequest] }, async (req, reply) => {
-    const userRes = await query('SELECT id, username, role, totp_enabled FROM users WHERE id = $1', [req.user!.userId]);
+    const userRes = await query('SELECT id, username, role, totp_enabled, display_name, email, avatar, connect_id FROM users WHERE id = $1', [req.user!.userId]);
     if (userRes.rows.length === 0) {
       return reply.status(404).send({ error: 'Utilisateur introuvable' });
     }
@@ -148,7 +190,11 @@ export async function authRoutes(fastify: FastifyInstance) {
       user: {
         ...req.user,
         id: u.id,
-        totp_enabled: u.totp_enabled
+        totp_enabled: u.totp_enabled,
+        name: u.display_name || u.username,
+        email: u.email,
+        avatar: u.avatar,
+        connect: Boolean(u.connect_id)
       }
     });
   });
@@ -176,11 +222,11 @@ export async function authRoutes(fastify: FastifyInstance) {
     });
   };
 
-  fastify.get('/2fa/setup', { preHandler: [authenticateRequest] }, handle2faSetup);
-  fastify.post('/2fa/setup', { preHandler: [authenticateRequest] }, handle2faSetup);
+  fastify.get('/2fa/setup', { preHandler: [authenticateRequest, localOnly] }, handle2faSetup);
+  fastify.post('/2fa/setup', { preHandler: [authenticateRequest, localOnly] }, handle2faSetup);
 
   // 2FA: Confirm & Enable
-  fastify.post('/2fa/enable', { preHandler: [authenticateRequest] }, async (req, reply) => {
+  fastify.post('/2fa/enable', { preHandler: [authenticateRequest, localOnly] }, async (req, reply) => {
     const schema = z.object({
       code: z.string().optional(),
       totpCode: z.string().optional()
@@ -213,7 +259,7 @@ export async function authRoutes(fastify: FastifyInstance) {
   });
 
   // 2FA: Disable
-  fastify.post('/2fa/disable', { preHandler: [authenticateRequest] }, async (req, reply) => {
+  fastify.post('/2fa/disable', { preHandler: [authenticateRequest, localOnly] }, async (req, reply) => {
     const schema = z.object({
       password: z.string().min(1)
     });
@@ -235,7 +281,7 @@ export async function authRoutes(fastify: FastifyInstance) {
   });
 
   // Update password (requires current password and revokes all other sessions)
-  fastify.put('/password', { preHandler: [authenticateRequest] }, async (req, reply) => {
+  fastify.put('/password', { preHandler: [authenticateRequest, localOnly] }, async (req, reply) => {
     const bodySchema = z.object({
       currentPassword: z.string().min(1),
       newPassword: z.string().min(10, 'Le mot de passe doit contenir au moins 10 caractères'),

@@ -36,6 +36,15 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
       ADMIN_LOGIN: ${ADMIN_LOGIN:-admin}
       ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:-}
+      SFTP_PORT: ${SFTP_PORT:-2222}
+      SFTP_PUBLIC_HOST: ${SFTP_PUBLIC_HOST:-}
+      SFTP_PUBLIC_PORT: ${SFTP_ORIGIN_PORT:-2222}
+      PANEL_URL: ${PANEL_URL:-}
+      CONNECT_URL: ${CONNECT_URL:-}
+      CONNECT_CLIENT_ID: ${CONNECT_CLIENT_ID:-launch}
+      CONNECT_CLIENT_SECRET: ${CONNECT_CLIENT_SECRET:-}
+    ports:
+      - "${SFTP_ORIGIN_PORT:-2222}:${SFTP_PORT:-2222}" # SFTP access to the pack files
     volumes:
       - ${DATA_DIR:-/srv/packpanel}:/srv/packpanel
     depends_on:

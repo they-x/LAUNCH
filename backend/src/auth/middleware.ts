@@ -79,6 +79,8 @@ export async function enforceOriginCheck(req: FastifyRequest, reply: FastifyRepl
     try { origin = new URL(req.headers.referer).origin; }
     catch { return reply.status(403).send({ error: 'Origine invalide' }); }
   }
+  // A page can only name its own host here, so the panel accepts every address it is served from.
+  if (origin && URL.canParse(origin) && new URL(origin).host === req.host) return;
   if (origin && !isAllowedOrigin(origin)) {
     return reply.status(403).send({ error: 'Origine interdite (protection CSRF)' });
   }
@@ -100,74 +102,12 @@ export function requireRole(allowedRoles: Array<'admin' | 'operator' | 'viewer'>
   };
 }
 
-export function requireEndpointPermission(permission: 'can_write' | 'can_publish') {
-  return async (req: FastifyRequest, reply: FastifyReply) => {
-    if (!req.user) {
-      return reply.status(401).send({ error: 'Authentification requise' });
-    }
-    if (req.user.role === 'admin') {
-      return;
-    }
-    const endpointId = (req.params as any)?.id || (req.params as any)?.endpointId || (req.body as any)?.endpointId || (req.query as any)?.endpointId;
-    if (!endpointId) return;
-
-    const res = await query(
-      `SELECT can_write, can_publish FROM user_endpoint_permissions WHERE user_id = $1 AND endpoint_id = $2`,
-      [req.user.userId, endpointId]
-    );
-    if (res.rows.length === 0 || !res.rows[0][permission]) {
-      return reply.status(403).send({ error: `Droits insuffisants (${permission}) sur cet endpoint` });
-    }
-  };
-}
-
 export async function mayPublishEndpoint(userId: string | null, endpointId: string): Promise<boolean> {
   if (!userId) return false;
   const result = await query(
     `SELECT u.role = 'admin' OR (u.role = 'operator' AND p.can_publish IS TRUE) AS allowed FROM users u
      LEFT JOIN user_endpoint_permissions p ON p.user_id = u.id AND p.endpoint_id = $2
      WHERE u.id = $1`, [userId, endpointId]
-  );
-  return result.rows[0]?.allowed === true;
-}
-
-export function requireInstancePermission(permission: 'can_write' | 'can_publish') {
-  return async (req: FastifyRequest, reply: FastifyReply) => {
-    if (req.user?.role === 'admin') return;
-    const id = (req.params as { id?: string })?.id;
-    if (!id) return;
-    const instance = await query('SELECT endpoint_id FROM instances WHERE id::text = $1 OR slug = $1', [id]);
-    if (!instance.rows.length) return reply.status(404).send({ error: 'Instance introuvable' });
-    const rights = await query('SELECT can_write, can_publish FROM user_endpoint_permissions WHERE user_id = $1 AND endpoint_id = $2', [req.user?.userId, instance.rows[0].endpoint_id]);
-    if (!rights.rows[0]?.[permission]) return reply.status(403).send({ error: 'Droits insuffisants sur cette instance' });
-  };
-}
-
-export async function canManageLauncherInstances(
-  user: UserSession,
-  projectId: string | null,
-  requestedIds: string[] = [],
-  execute: typeof query = query
-): Promise<boolean> {
-  if (user.role === 'admin') return true;
-  const result = await execute(
-    `WITH linked AS (
-       SELECT i.id FROM instances i WHERE i.launcher_project_id = $1
-       UNION
-       SELECT lpi.instance_id FROM launcher_project_instances lpi WHERE lpi.launcher_project_id = $1
-     ), requested AS (
-       SELECT id FROM linked UNION SELECT unnest($2::uuid[])
-     )
-     SELECT NOT EXISTS (
-       SELECT 1 FROM requested r
-       LEFT JOIN instances i ON i.id = r.id
-       LEFT JOIN user_endpoint_permissions p ON p.endpoint_id = i.endpoint_id AND p.user_id = $3
-       WHERE p.can_write IS DISTINCT FROM TRUE
-     ) AND (
-       $1::uuid IS NULL OR EXISTS (SELECT 1 FROM linked)
-       OR EXISTS (SELECT 1 FROM launcher_projects WHERE id = $1 AND created_by_user_id = $3)
-     ) AS allowed`,
-    [projectId, requestedIds, user.userId]
   );
   return result.rows[0]?.allowed === true;
 }

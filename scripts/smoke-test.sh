@@ -2,7 +2,7 @@
 set -euo pipefail
 
 echo "==============================================="
-echo "        PackPanel - Test de Validation         "
+echo "        LAUNCH - Test de validation            "
 echo "==============================================="
 
 HOST="${1:-127.0.0.1}"
@@ -49,6 +49,9 @@ fi
 
 echo "[5/5] Test de la page joueur sur le CDN..."
 curl --fail --silent --show-error "http://${HOST}:${FILES_PORT}/play/packpanel-smoke-no-such-instance" >/dev/null
+ASSET=$(curl --fail --silent "http://${HOST}:${FILES_PORT}/play/packpanel-smoke-no-such-instance" | grep -o '/assets/index-[^"]*\.js' | head -n 1)
+curl --fail --silent --show-error --output /dev/null "http://${HOST}:${FILES_PORT}${ASSET}"
+curl --fail --silent --show-error --output /dev/null "http://${HOST}:${FILES_PORT}/wordmark.svg"
 PLAYER_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://${HOST}:${FILES_PORT}/play-api/packpanel-smoke-no-such-instance" || true)
 if [ "$PLAYER_STATUS" -ne 404 ]; then
   echo "  ✗ ÉCHEC : la page d'un pack indisponible doit renvoyer HTTP 404 sur l'API joueur, reçu $PLAYER_STATUS"

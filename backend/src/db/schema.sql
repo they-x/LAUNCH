@@ -336,3 +336,91 @@ CREATE TABLE IF NOT EXISTS player_game_logs (
 );
 CREATE INDEX IF NOT EXISTS idx_player_game_logs_recent ON player_game_logs(instance_id, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS idx_player_game_logs_retention ON player_game_logs(created_at);
+
+-- V3: editable workspace shared by the file manager and SFTP.
+-- Every change is additive, so the previous application can still read this database.
+ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS workspace_ready BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS workspace_changed_at TIMESTAMPTZ;
+ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS workspace_changed_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS auto_publish_pending BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS auto_clean BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS workspace_files (
+    endpoint_id UUID NOT NULL REFERENCES endpoints(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,
+    parent TEXT NOT NULL,
+    name TEXT NOT NULL,
+    is_dir BOOLEAN NOT NULL DEFAULT FALSE,
+    sha256 VARCHAR(64) REFERENCES objects(sha256) ON DELETE RESTRICT,
+    sha1 VARCHAR(40),
+    size_bytes BIGINT NOT NULL DEFAULT 0,
+    modified_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (endpoint_id, path)
+);
+CREATE INDEX IF NOT EXISTS idx_workspace_files_parent ON workspace_files(endpoint_id, lower(parent));
+CREATE INDEX IF NOT EXISTS idx_workspace_files_lower ON workspace_files(endpoint_id, lower(path));
+CREATE INDEX IF NOT EXISTS idx_workspace_files_object ON workspace_files(sha256);
+
+CREATE TABLE IF NOT EXISTS workspace_changes (
+    id BIGSERIAL PRIMARY KEY,
+    batch_id UUID NOT NULL,
+    endpoint_id UUID NOT NULL REFERENCES endpoints(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    source VARCHAR(16) NOT NULL,
+    action VARCHAR(16) NOT NULL,
+    path TEXT NOT NULL,
+    before_path TEXT, before_dir BOOLEAN, before_sha256 VARCHAR(64), before_sha1 VARCHAR(40), before_size BIGINT,
+    after_path TEXT, after_dir BOOLEAN, after_sha256 VARCHAR(64), after_sha1 VARCHAR(40), after_size BIGINT,
+    undone_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_workspace_changes_batch ON workspace_changes(endpoint_id, batch_id);
+CREATE INDEX IF NOT EXISTS idx_workspace_changes_recent ON workspace_changes(endpoint_id, id DESC);
+CREATE INDEX IF NOT EXISTS idx_workspace_changes_before ON workspace_changes(before_sha256);
+
+CREATE TABLE IF NOT EXISTS sftp_passwords (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_used_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS sftp_keys (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name VARCHAR(128) NOT NULL,
+    public_key TEXT NOT NULL,
+    fingerprint VARCHAR(80) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_used_at TIMESTAMPTZ,
+    UNIQUE (user_id, fingerprint)
+);
+
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS endpoint_id UUID;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS user_id UUID;
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS progress JSONB;
+CREATE INDEX IF NOT EXISTS idx_jobs_endpoint ON jobs(endpoint_id, created_at DESC) WHERE endpoint_id IS NOT NULL;
+-- The former folder watcher queued one job per pack every 30 seconds.
+DELETE FROM jobs WHERE job_type IN ('scan_incoming_folder', 'gc_orphan_objects');
+
+ALTER TABLE launcher_builds ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;
+
+-- Accounts of the They X. suite: identity lives in CONNECT., rights on packs live here.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS connect_id TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS suspended_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_connect ON users(connect_id) WHERE connect_id IS NOT NULL;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS id_token TEXT;
+
+-- Whose pack it is: the panel shows someone's own packs first. Rights stay in user_endpoint_permissions.
+ALTER TABLE endpoints ADD COLUMN IF NOT EXISTS owner_id UUID REFERENCES users(id) ON DELETE SET NULL;
+
+-- One-time SFTP passwords, for the "connect" button. Random and long, so a plain SHA-256 is enough.
+CREATE TABLE IF NOT EXISTS sftp_codes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash CHAR(64) UNIQUE NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ
+);
