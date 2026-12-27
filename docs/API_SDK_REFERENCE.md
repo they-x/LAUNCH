@@ -1,33 +1,36 @@
-# API et SDK
+# API and SDK
 
-Cookie de session `packpanel_session`, ou `Authorization: Bearer <sessionId>:<token>` (réponse de `POST /api/auth/login`). Les erreurs ont la forme `{ "error": "phrase", "code": "…" }`.
+The panel accepts a `packpanel_session` cookie or `Authorization: Bearer <sessionId>:<token>`. For local sign-in, `POST /api/auth/login` can return the combined value as `token` unless `cookieOnly` is set. Keep it on your server. Errors include an `error` message and may include a `code`.
 
-## Packs
+## Pack routes
 
-`:id` est l’identifiant ou l’adresse du pack.
+Use the pack ID or slug as `:id`. Paths below are relative to `/api/packs/:id`, except for the first row.
 
-| Méthode | Route | Rôle |
+| Method | Path | Purpose |
 | --- | --- | --- |
-| GET, POST | `/api/packs` | Lister, créer |
-| GET, PATCH, DELETE | `/api/packs/:id` | Lire, régler, supprimer (`confirm` : adresse du pack) |
-| GET | `/api/packs/:id/changes` | Ce qui n’est pas publié |
-| POST | `/api/packs/:id/publish`, `/discard` | Publier (`notes`), abandonner |
-| GET | `/api/packs/:id/versions`, `/versions/:v/changes` | Versions |
-| POST | `/api/packs/:id/versions/:v/restore`, `/versions/cleanup` | Revenir, faire le ménage |
-| GET, POST | `/api/packs/:id/history`, `/history/:lot/undo` | Historique, annuler |
-| GET | `/api/packs/:id/files?path=`, `/files/search?q=` | Lister, chercher |
-| GET, PUT | `/api/packs/:id/files/content?path=` | Lire, écrire (`application/octet-stream`, `conflict=fail\|replace\|rename`) |
-| POST | `/api/packs/:id/files/{folder,rename,move,delete,policy,extract,archive}` | Actions |
-| GET, PUT, DELETE, POST | `/api/packs/:id/uploads/:uuid`, `/finish` | Envoi en morceaux, avec reprise (`offset`, `total`) |
-| GET, PUT, PATCH, POST | `/api/packs/:id/launcher…` | Launcher, images, installeurs, partage |
+| GET, POST | `/api/packs` | List or create packs |
+| GET, PATCH, DELETE | Pack root | Read, update or delete. Deletion requires the slug in `confirm`. |
+| GET | `/changes` | Review unpublished changes |
+| POST | `/publish`, `/discard` | Publish with optional `notes` or discard drafts |
+| GET | `/versions`, `/versions/:v/changes` | List releases and inspect a diff |
+| POST | `/versions/:v/restore`, `/versions/cleanup` | Restore a release or clean up versions |
+| GET, POST | `/history` (GET), `/history/:batch/undo` (POST) | View history or undo an operation |
+| GET | `/files?path=`, `/files/search?q=` | Browse or search |
+| GET, PUT | `/files/content?path=` | Read or upload bytes. Conflicts can fail, replace or rename. |
+| POST | `/files/{folder,rename,move,delete,policy,extract,archive}` | Manage files |
+| GET, PUT, DELETE | `/uploads/:uuid` | Check, append or cancel a resumable upload |
+| POST | `/uploads/:uuid/finish` | Finalize an upload |
+| Various | [Launcher routes](../backend/src/api/packs/launcher.ts) | Branding, installers and sharing |
 
-Exemple, publier depuis un script :
+For example, set `LAUNCH_TOKEN` securely and use a disposable pack with auto-publish off. Review the diff before running the final command, which publishes all pending changes.
 
 ```sh
-curl -H "Authorization: Bearer $LAUNCH_TOKEN" -H 'Content-Type: application/octet-stream' \
-  -T mod.jar "https://panel.example.com/api/packs/mon-pack/files/content?path=mods/mod.jar"
-curl -H "Authorization: Bearer $LAUNCH_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"notes":"Nouveau mod"}' https://panel.example.com/api/packs/mon-pack/publish
+pack=https://panel.example.com/api/packs/northstar
+curl -fsS -H "Authorization: Bearer $LAUNCH_TOKEN" -H 'Content-Type: application/octet-stream' \
+  -T mod.jar "$pack/files/content?path=mods/mod.jar"
+curl -fsS -H "Authorization: Bearer $LAUNCH_TOKEN" "$pack/changes"
+curl -fsS -H "Authorization: Bearer $LAUNCH_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"notes":"Update the community mod"}' "$pack/publish"
 ```
 
 ## Official catalogs

@@ -2,14 +2,14 @@
 
 ## 3.0.0 — 2026-12-27
 
-PackPanel devient **LAUNCH** et rejoint la suite they-x.
+PackPanel is now **LAUNCH**, part of they-x.
 
-- Interface entièrement refaite sur le socle de la suite : un pack = une page (Fichiers, Versions, Launcher, Joueurs, Réglages), recherche partout, clic droit partout, utilisable au téléphone. Le panneau est en français ; la page des joueurs et le launcher restent bilingues.
-- Nouveau gestionnaire de fichiers : dossiers déposés, reprise des envois, conflits, copier-coller, éditeur, images, ZIP, historique avec annulation.
-- Accès SFTP avec mot de passe séparé ou clé SSH, sur les mêmes fichiers.
-- Un seul espace de travail par pack : rien ne part chez les joueurs avant « Publier », sauf publication automatique choisie.
-- Connexion avec CONNECT, comptes locaux gardés en secours.
-- Les adresses, manifestes et launchers existants ne changent pas. Les anciennes routes d’administration (`/api/endpoints`, `/api/v2/instances`…) sont remplacées par `/api/packs`.
+- Rebuilt the French panel around a single page for each pack with file management, versions, launcher, players and settings. The player page and launcher support English and French.
+- Added folder uploads, resumable transfers, conflict handling, clipboard actions, editing, image previews, ZIP extraction and undo history.
+- Added SFTP with dedicated passwords and SSH keys. Browser and SFTP changes share one workspace.
+- Added explicit publishing and optional automatic publication.
+- Added CONNECT sign-in. Local accounts remain available when CONNECT is disabled.
+- Kept existing distribution URLs, manifests and installed launchers. Pack management moved to `/api/packs`. See [API documentation](docs/API_SDK_REFERENCE.md).
 
 ## 2026-11-06
 
@@ -30,4 +30,4 @@ PackPanel devient **LAUNCH** et rejoint la suite they-x.
 - Completed English panel text for instances, files, publications, launcher configuration, tasks, dialogs and API messages; localized dates and sizes.
 - Updated Docker builds, installation/deployment, backup/restore and public documentation.
 
-Validated desktop scope: Windows x64, Minecraft 1.21.1, offline authentication. Real starts covered Vanilla, Fabric 0.19.5, Forge 52.1.0, NeoForge 21.1.255 and Quilt 0.24.0. Microsoft integration and Linux/macOS desktop validation remain future work. See [test details](docs/TEST_REPORT.md).
+Validated desktop scope: Windows x64, Minecraft 1.21.1, offline authentication. Real starts covered Vanilla, Fabric 0.19.5, Forge 52.1.0, NeoForge 21.1.255 and Quilt 0.24.0. Microsoft integration and Linux/macOS desktop validation remain future work.

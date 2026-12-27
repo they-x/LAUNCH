@@ -1,50 +1,48 @@
-# Guide
+# Pack operator’s guide
 
-**Mes packs** : ceux qui sont à toi ou que tu peux modifier. **Tous les packs** : ceux de toute l’équipe. Un administrateur change le propriétaire d’un pack dans ses Réglages.
+The panel uses French labels. **Mes packs** lists packs you own or can edit. **Tous les packs** shows the team’s collection. An administrator can transfer ownership in **Réglages** (settings).
 
-## Créer un pack
+## Start a pack
 
-**Nouveau pack** (accueil ou bouton + du menu) : un nom, une version de Minecraft, un loader. On part de zéro, d’une archive ZIP ou d’un autre pack. L’adresse du pack ne change plus ensuite.
+Choose **Nouveau pack** on the home page or use the plus button. Select Minecraft and a loader. Start empty, import a ZIP or copy an existing pack. Choose the address carefully because the slug is permanent.
 
-## Mettre des fichiers
+## Edit one shared workspace
 
-Trois façons, toujours sur les mêmes fichiers :
-
-- **Glisser-déposer** dans la liste, y compris des dossiers entiers ou sur un sous-dossier. Un gros envoi coupé reprend tout seul.
-- **ZIP** : dépose-le, choisis « Décompresser ici ».
-- **SFTP** : bouton *Accès SFTP* du pack, puis **Se connecter** : WinSCP (ou ton logiciel sur Mac et Linux) s’ouvre déjà connecté. Sinon, entre ton adresse mail et le mot de passe à usage unique affiché. Il sert une fois, dans les 10 minutes. Pour un accès permanent : clé SSH ou mot de passe dans *Mon compte*. La page se met à jour pendant l’envoi.
-
-Clic droit sur un fichier : ouvrir, renommer, copier, déplacer, télécharger, décompresser, supprimer. Les raccourcis habituels marchent (⌘C, ⌘X, ⌘V, ⌘A, ⌘Z, F2, Suppr). Toute action s’annule, tout de suite ou plus tard dans **Historique**.
-
-Badges : *Nouveau* et *Modifié* (pas encore publié), *Facultatif*, cadenas (copie du joueur gardée), *Privé* (jamais envoyé aux joueurs).
-
-## Publier
-
-Rien ne part chez les joueurs avant **Publier**. La fenêtre montre ce qui change et accepte un texte de nouveautés. « Tout abandonner » revient à la version en ligne.
-
-**Versions** garde chaque publication : voir ce qu’elle a changé, l’épingler, la remettre en ligne, la supprimer.
-
-La publication automatique (Réglages) envoie chaque changement environ 20 secondes après le dernier envoi.
-
-## Joueurs
-
-- **Mods facultatifs** : le joueur choisit, tu décides s’ils sont cochés au départ.
-- **Gardé chez les joueurs** : installé une fois, jamais remplacé (options, mondes…).
-- **Dossiers nettoyés** : les fichiers ajoutés à la main y sont retirés.
-- **Journaux de jeu** : reçus quand un joueur envoie son journal après un plantage. Gardés 30 jours.
-
-## Launcher
-
-Active-le, règle nom, couleur, images et liens, prépare un installeur par système, puis partage-le. La page des joueurs donne le bon fichier à chacun, en français ou en anglais. Les launchers installés suivent seuls les publications et l’apparence.
-
-La mémoire réglée dans le pack sert à MineLaunched. Dans le launcher, chaque joueur règle la sienne (4 Go au départ).
-
-## Équipe
-
-| Rôle | Ce qu’il permet |
+| In the panel | What to do |
 | --- | --- |
-| Lecture | Voir et télécharger les packs |
-| Édition | Créer des packs, changer ou publier ceux qu’on lui donne |
-| Administration | Tout, y compris l’équipe et le système |
+| **Fichiers** | Drag files or entire folders onto the list or into a subfolder. Interrupted large uploads can resume. |
+| **Décompresser ici** | Extract an uploaded ZIP in the current folder. Check the top-level folder before publishing. |
+| **Accès SFTP** → **Se connecter** | Open a registered SFTP client. Alternatively enter the displayed login and temporary password manually within ten minutes. Configure a separate permanent password or SSH public key in **Mon compte**. |
+| **Historique** | Review file operations and undo a change. Reloading the page won’t discard the history. |
 
-Avec CONNECT, une personne apparaît après sa première connexion, en lecture. L’administration se donne dans CONNECT.
+Right-click for open, rename, copy, move, download, extract and delete. Standard copy, cut, paste, select-all and undo shortcuts work alongside F2 and Delete. Changes made over SFTP appear in the panel.
+
+## Choose a file policy
+
+- **Nouveau** and **Modifié** mark new and changed files in the workspace.
+- **Facultatif** lets players choose a mod. You set the initial selection.
+- **Gardé chez les joueurs** preserves the player’s existing copy, useful for personal options and worlds.
+- **Privé** keeps the file out of player distribution. Keep credentials outside pack storage.
+- **Dossiers nettoyés** removes extra files added by players in selected directories. Test against a disposable profile.
+
+## Publish or undo
+
+With automatic publishing off, choose **Publier** to review changes, write release notes and publish. **Tout abandonner** discards unpublished work. **Versions** shows past releases and lets you inspect, pin, restore or delete them. A restore also resets the workspace. Save any draft edits you need first.
+
+Automatic publishing is optional in **Réglages**. It normally runs about 20 seconds after the last upload. Keep it off while assembling a release across several uploads.
+
+## Share a launcher
+
+Enable **Launcher**, customize the name, color, images and links, then build and share an installer per target platform. Test the player page in both languages and launch twice, once after an update. Players can change the default 4 GB memory setting in the launcher. Pack memory settings apply to MineLaunched.
+
+**Journaux de jeu** holds crash logs submitted by players for 30 days. Treat them as private.
+
+## Team roles
+
+| Label | Access |
+| --- | --- |
+| Lecture | View and download packs. |
+| Édition | Create packs. Edit and publish where granted. |
+| Administration | Manage packs, the team and system settings. |
+
+With CONNECT, a new regular account appears after the first sign-in with read access. Grant administration through the LAUNCH app role in CONNECT.

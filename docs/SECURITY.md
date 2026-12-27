@@ -1,12 +1,17 @@
-# Sécurité
+# Deployment security
 
-- **Comptes** : avec CONNECT, aucun compte local (connexion, création et changement de mot de passe sont refusés par le serveur). Sans CONNECT : mots de passe Argon2id, double vérification, sessions en cookie HttpOnly dont seule l’empreinte est en base. Changer de mot de passe déconnecte les autres appareils.
-- **CONNECT** : OpenID Connect avec PKCE, `state` et `nonce`. LAUNCH vérifie régulièrement que le compte a toujours accès ; sinon ses sessions et son SFTP s’arrêtent.
-- **Droits** : toute l’équipe voit les packs. Changer et publier se donnent pack par pack. Tout est vérifié par le serveur, en web comme en SFTP.
-- **SFTP** : mot de passe à usage unique (10 minutes, puis réservé au logiciel et à l’adresse qui l’ont utilisé), mot de passe permanent à part, ou clé SSH. Pas de shell, pas de tunnel, uniquement les fichiers des packs. Les essais ratés sont limités.
-- **Requêtes** : une modification venue d’une autre origine est refusée.
-- **Fichiers** : chemins normalisés, pas de sortie du pack ; archives limitées en nombre et en taille ; les images SVG sont servies dans un bac à sable.
-- **Entrée publique (8081)** : versions publiées, page des joueurs et leurs téléchargements. Jamais l’API du panneau.
-- **Launcher** : isolation de contexte et bac à sable Electron, téléchargements vérifiés, mises à jour signées.
+[Report a vulnerability privately](../SECURITY.md). Keep the panel, its logs, SFTP credentials, signing keys, player data and backups outside the public file origin.
 
-Ne jamais mettre dans le dépôt : `.env`, `.packpanel-signing/`, sauvegardes, journaux de joueurs. Signaler une faille : [SECURITY.md](../SECURITY.md).
+## Operator checklist
+
+- Terminate HTTPS on both domains. Route the panel to 8080 and player distribution to 8081. Restrict direct origin access and test that the files host returns 404 for `/api/health`.
+- Treat published releases as public, including older immutable URLs. Review the diff before publishing. Revoking a download link cannot recover copies already distributed.
+- Grant write and publish permissions separately where needed. Team members can see all packs. The API checks permissions for browser and SFTP actions.
+- Local accounts use Argon2id and support two-step sign-in. Session cookies are HttpOnly. A password change revokes other sessions.
+- With CONNECT enabled, local sign-in and local account creation are disabled. The panel uses OpenID Connect with PKCE, state and nonce. It periodically checks continued access and ends affected sessions and SFTP access when revoked.
+- SFTP supports a short-lived sign-in password, a separate permanent password or an SSH public key. It exposes pack files without a shell or forwarding. Verify the host key before saving it in a client.
+- Protect `.packpanel-signing/` and test recovery. The Electron launcher uses process isolation, sandboxing, download verification and signed application updates. Install mods only from sources you trust.
+
+## Dependency status
+
+The desktop and protocol workspaces still depend on Zod 3. [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) covers excessive memory use when validating oversized collections. The audit flags this dependency. Restrict manifest publishing to trusted operators. Migration to the patched major version needs compatibility testing with saved settings, existing manifests and signed updates before a desktop rollout.

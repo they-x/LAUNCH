@@ -1,6 +1,6 @@
-# Exploitation
+# Operating LAUNCH
 
-Depuis le dossier du dépôt, sur le serveur :
+Run these commands from the installed checkout with permission to manage Docker and read the private configuration.
 
 ```sh
 docker compose ps
@@ -8,37 +8,43 @@ docker compose logs --tail 100 api worker nginx
 bash scripts/smoke-test.sh 127.0.0.1 8080 8081
 ```
 
-## Mettre à jour
+The smoke test checks the panel, public routes, missing manifests and separation of the two ports. For DNS, TLS, caching and byte ranges, follow the [proxy checks](ZORAXY_CLOUDFLARE.md).
 
-`bash scripts/deploy.sh` construit les images, sauvegarde, arrête les écritures, migre la base, redémarre et vérifie. Garder les images précédentes pour revenir en arrière.
+## Updates
 
-Il prépare aussi le flux signé de mise à jour des launchers. `.packpanel-signing/launcher.pem` doit survivre à tout : sans cette clé, les launchers installés refusent les mises à jour.
+Read the [changelog](../CHANGELOG.md), verify your backup and keep the previous images for recovery. Use a clean checkout.
 
-## Première mise à jour depuis PackPanel 2
+```sh
+git pull --ff-only
+sudo bash scripts/deploy.sh
+```
 
-La migration crée l’espace de travail de chaque pack à partir de sa version en ligne et des brouillons. Rien n’est retiré des versions publiées, les adresses des joueurs ne changent pas. Une sauvegarde complète avant est obligatoire : l’ancienne application ne relit pas la nouvelle base.
+The script builds images, prepares launcher updates, backs up an existing running API, stops writers, migrates PostgreSQL, restarts services and runs smoke tests. Keep `.packpanel-signing/launcher.pem` across deployments. A new key would break trust with existing launchers.
+
+## Upgrading from PackPanel 2
+
+Take a full backup before upgrading. The migration combines published files and drafts into each workspace. Published versions and player addresses remain available. The old application cannot read the migrated schema. To reverse a migration, restore the matching database, files and code together.
 
 ## SFTP
 
-L’API écoute le port 2222. Publier ce port dans le pare-feu. `SFTP_PUBLIC_HOST` est le nom montré aux gens ; il se change aussi dans *Système*. La clé du serveur est dans `DATA_DIR` et fait partie des sauvegardes. `SFTP_PORT=0` coupe le service.
+Port 2222 uses direct TCP. Set `SFTP_PUBLIC_HOST` to a hostname that resolves to the server, or change it in **Système**. The host key lives under `DATA_DIR`. Restrict access with your firewall. If you disable SFTP in the API, also remove its published port from the Compose configuration.
 
-Un proxy web ne transporte pas le SFTP : le nom doit pointer sur la machine elle-même.
-
-## Sauvegarder et restaurer
+## Backup and recovery
 
 ```sh
-bash scripts/backup.sh
-bash scripts/restore.sh /srv/packpanel/backups/packpanel_backup_DATE.tar.gz
+sudo bash scripts/backup.sh
 ```
 
-L’archive contient la base, les fichiers, les installeurs, le flux et la clé de signature, les adresses et `.env`. Elle est donc secrète. Le script n’efface jamais les anciennes : prévoir une rétention et une copie ailleurs.
+Store the resulting archive off-host with restricted access. It can contain the database, pack files, installers, launcher updates, signing key and `.env`. Set your own retention policy. Copy raw storage with `rsync -aH` to preserve hard links.
 
-Restaurer remplace la base et demande confirmation (`--yes` sans personne devant). Choisir d’abord la version du code et des images qui va avec la sauvegarde.
+A restore replaces the database. Test on a separate host first, choose the matching code and images, and substitute the actual archive name. The script asks for confirmation.
 
-## Copier les données
+```sh
+sudo bash scripts/restore.sh /srv/packpanel/backups/packpanel_backup_DATE.tar.gz
+```
 
-Les versions publiées sont des liens physiques vers les fichiers uniques. Copier `DATA_DIR` avec `rsync -aH`, sinon la taille se multiplie.
+After restoring, verify both origins, SFTP host identity, a published manifest, a player download and a launcher update before reopening access.
 
-## Place disque
+## Disk usage
 
-*Système* montre l’espace. « Faire de la place » efface les vieilles versions des packs qui le demandent et les fichiers sans usage ; le même nettoyage passe seul chaque jour.
+Review **Système** for storage use. **Faire de la place** cleans unreferenced objects and old versions for packs with retention enabled. Cleanup also runs daily. Pin any releases you need for rollback.

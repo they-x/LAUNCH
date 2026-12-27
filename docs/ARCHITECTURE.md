@@ -1,45 +1,36 @@
 # Architecture
 
-Monorepo Node.js 24. API Fastify 5, interface React sur le socle de la suite, PostgreSQL 16, nginx avec deux entrées séparées.
+LAUNCH is a Node.js 24 workspace. A React panel and SFTP server share a Fastify API and PostgreSQL 16. The public file server exposes the active manifests and release files.
 
 ```mermaid
 flowchart LR
-  Equipe[Équipe] --> Proxy[Proxy HTTPS]
-  Joueurs[Launchers] --> Proxy
-  Proxy --> Panneau[nginx 8080 : panneau et API]
-  Proxy --> Fichiers[nginx 8081 : fichiers publics]
-  Client[Client SFTP] --> API
-  Panneau --> API[API et serveur SFTP]
+  Team --> P[HTTPS proxy]
+  Players --> P
+  P --> A[nginx 8080 · panel and API]
+  P --> B[nginx 8081 · downloads]
+  A --> API[Fastify]
+  SFTP[SFTP client] --> API
   API --> DB[(PostgreSQL)]
-  API --> Objets[(Fichiers uniques)]
-  Taches[Tâches de fond] --> DB
-  Taches --> Objets
-  API --> Versions[(Versions publiées)]
-  Fichiers --> Versions
-  API -. connexion .-> CONNECT
+  API --> Objects[(File objects)]
+  Worker --> DB
+  Worker --> Objects
+  API --> Releases[(Published releases)]
+  B --> Releases
+  API -. optional SSO .-> CONNECT
 ```
 
-## Un pack
+## From workspace to release
 
-Un pack a un **espace de travail** (`workspace_files`) : une ligne par fichier ou dossier, le contenu dans un magasin de fichiers uniques nommés par leur SHA-256. Le gestionnaire de fichiers et le SFTP écrivent tous deux par `backend/src/packs/workspace.ts`, sous un verrou par pack. Chaque action est notée dans `workspace_changes` : c’est l’historique et l’annulation.
+1. The browser and SFTP write through [the workspace service](../backend/src/packs/workspace.ts) under a per-pack lock. Each row in `workspace_files` points to a file or directory. Identical file contents share a SHA-256 object. `workspace_changes` records operations for history and undo.
+2. PostgreSQL notifications and `/api/events` keep open panels up to date.
+3. [Publication](../backend/src/packs/publish.ts) snapshots game settings and files. Hard links under `storage/endpoints/<pack>/releases/` preserve content. Active manifests switch to that release. A restore switches manifests and reconstructs the workspace.
+4. The player launcher reads `packpanel.json`, checks Java and synchronizes files according to their policies. Desktop application updates use a signed feed separate from pack publication.
 
-**Publier** fige l’espace de travail et les réglages du jeu dans une version immuable, crée les liens physiques sous `storage/endpoints/<pack>/releases/`, puis bascule les manifestes `index.php`, `index.json` et `packpanel.json`. Revenir en arrière rebascule les manifestes et remet l’espace de travail dans cet état.
-
-## Pages ouvertes
-
-L’API envoie les changements (`/api/events`) par PostgreSQL `NOTIFY` : un envoi SFTP ou l’action de quelqu’un d’autre apparaît sans recharger.
-
-## Launcher
-
-Chaque installeur contient Electron, le moteur et la configuration d’un pack. Le moteur installe Java, vérifie les téléchargements, synchronise le pack et garde les fichiers personnels. Les mises à jour de l’application passent par un flux signé Ed25519.
-
-| Dossier | Rôle |
+| Area | Source |
 | --- | --- |
-| `backend/src/packs` | Espace de travail, publication, archives |
-| `backend/src/sftp` | Serveur SFTP |
-| `backend/src/auth` | Sessions, CONNECT |
-| `backend/src/build` | Installeurs |
-| `frontend/src/features` | Pages |
-| `frontend/src/socle` | Copie du socle de la suite |
-| `packages/protocol`, `engine`, `launcher` | Manifestes, moteur, application des joueurs |
-| `packages/sdk` | Aides pour un launcher maison |
+| Packs, archives, releases | [backend/src/packs](../backend/src/packs) |
+| Sign-in and SFTP | [auth](../backend/src/auth) · [sftp](../backend/src/sftp) |
+| Installer generation | [backend/src/build](../backend/src/build) |
+| Panel and player page | [features](../frontend/src/features) · [shared UI](../frontend/src/socle) |
+| Player runtime | [protocol](../packages/protocol) · [engine](../packages/engine) · [launcher](../packages/launcher) |
+| API client | [packages/sdk](../packages/sdk) |

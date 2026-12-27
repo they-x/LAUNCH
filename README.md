@@ -1,54 +1,88 @@
-# LAUNCH
+<div align="center">
+  <img src="docs/brand/banner.svg" alt="LAUNCH" width="100%">
+  <p><strong>Self-hosted Minecraft modpack publishing and custom desktop launchers.</strong></p>
+  <a href="https://github.com/they-x/LAUNCH/actions/workflows/ci.yml"><img alt="Build and test" src="https://github.com/they-x/LAUNCH/actions/workflows/ci.yml/badge.svg?branch=master"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-24272c"></a>
+  <a href="#try-the-manifest-demo"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-24272c"></a>
+  <p><a href="#install-on-linux"><strong>Install</strong></a> · <a href="docs/USER_GUIDE.md">Publish a pack</a> · <a href="docs/MINELAUNCHED.md">Coming from MineLaunched?</a> · <a href="docs/API_SDK_REFERENCE.md">API</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+</div>
 
-Packs Minecraft et launchers, dans la suite they-x (DISTRACT., CONNECT., ORGANIZE.). Ancien nom : PackPanel.
+A mod breaks on Friday night. Your players still use the same download link. Open **Versions**, restore Thursday’s release and let their launchers pick it up on the next sync.
 
-- **Fichiers** : un vrai gestionnaire (glisser-déposer, dossiers, ZIP, éditeur, corbeille annulable) et un accès SFTP sur les mêmes fichiers.
-- **Publier** : les joueurs ne voient rien avant. Chaque publication est une version, on revient en arrière en un clic.
-- **Launcher** : une application Windows, Mac et Linux aux couleurs du pack, qui se met à jour seule.
-- **Équipe** : comptes CONNECT ou locaux, droits par pack, journal.
+LAUNCH gives your server team a shared workspace, a release history and a launcher with your community’s branding. Run it on your own infrastructure under the MIT license. You pay for the hosting and bandwidth you use.
 
-Vanilla, Fabric, Forge, NeoForge et Quilt. Compatible MineLaunched.
+| What your team does | What players get |
+| --- | --- |
+| Drop a folder into the browser, import a ZIP or upload over SFTP. | The current release stays live while you edit, unless you enable auto-publish. |
+| Review the diff, add release notes and publish. | A stable manifest URL that points to versioned files. |
+| Mark a mod optional or protect a local file. | A choice of mods and control over personal settings. |
+| Set a name, colors, images and links. | A branded download page and desktop launcher in English or French. |
 
-[Guide](docs/USER_GUIDE.md) · [Exploitation](docs/OPERATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sécurité](docs/SECURITY.md) · [API](docs/API_SDK_REFERENCE.md) · [Proxy](docs/ZORAXY_CLOUDFLARE.md) · [Changements](CHANGELOG.md)
+**Game support** · Vanilla, Fabric, Forge, NeoForge and Quilt. Check the in-app catalog for compatible versions.
 
-## Installer
+![Example desktop launcher in English with a nickname field, Play button and language switcher](docs/screenshots/launcher-en.png)
 
-Un serveur Linux avec Docker, Docker Compose, Bash, OpenSSL et curl. Depuis une copie du dépôt :
+> [!IMPORTANT]
+> The admin panel is currently in French. This guide pairs English instructions with its actual labels. Windows x64 with offline sign-in is the documented desktop test scope. Linux and macOS builds need further validation. Microsoft sign-in is incomplete. See [security notes](docs/SECURITY.md) before distributing builds.
 
-```sh
-sudo env ADMIN_FQDN=panel.example.com FILES_FQDN=cdn.example.com bash install.sh
-```
+## Try the manifest demo
 
-Le mot de passe du premier compte s’affiche une fois. Ports : **8080** panneau, **8081** fichiers des joueurs, **2222** SFTP. Données : `/srv/packpanel`.
-
-Mettre à jour : `git pull --ff-only && sudo bash scripts/deploy.sh`.
-
-## Connexion avec CONNECT
-
-Dans CONNECT, crée le client `launch` avec l’adresse de retour `https://<panneau>/api/auth/callback`, puis remplis dans `.env` : `PANEL_URL`, `CONNECT_URL`, `CONNECT_CLIENT_SECRET`. Il n’y a alors plus de comptes locaux. En secours, si CONNECT est en panne : vide `CONNECT_URL` dans `.env` et relance l’API, la connexion par mot de passe revient.
-
-## Développer
-
-Node.js 24, tout depuis la racine :
+With Node.js 24 and npm, run the same legacy manifest builder used at publish time. No database or Minecraft account is needed.
 
 ```sh
-npm ci
+git clone https://github.com/they-x/LAUNCH.git
+cd LAUNCH
+ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci
 npm run build
-npm test
+npm run demo
 ```
 
-Interface seule, reliée à une API lancée à part : `LAUNCH_API=http://127.0.0.1:3000 npm run dev -w frontend`.
+Look for `config/welcome.txt` under `/northstar/releases/v1/`. The demo checks that protected `options.txt` stays out of the update. [See the example source](scripts/manifest-demo.mjs).
 
-Tests sur une installation **jetable** (ils créent et suppriment des packs et des comptes) :
+## Install on Linux
+
+You’ll need Docker Engine with Compose v2, Bash, Git, OpenSSL and curl. Point two hostnames at your HTTPS reverse proxy. Restrict direct access to the origin ports.
+
+| Example address | Origin | Purpose |
+| --- | --- | --- |
+| `panel.example.com` | HTTP 8080 | Team panel and authenticated API |
+| `cdn.example.com` | HTTP 8081 | Player downloads and manifests |
+| Direct server hostname | TCP 2222 | SFTP, if used |
+
+From a fresh checkout, replace the example domains and run the installer. [Configure the proxy and caching rules](docs/ZORAXY_CLOUDFLARE.md) before inviting players.
 
 ```sh
-# API et SFTP
-PACKPANEL_TEST_URL=http://localhost:8080 PACKPANEL_TEST_LOGIN=admin PACKPANEL_TEST_PASSWORD=… PACKPANEL_TEST_SFTP=localhost:2222 npm test -w backend -- tests/integration
-# Parcours complet au navigateur
-npx playwright install chromium
-PACKPANEL_E2E_URL=http://localhost:8080 PACKPANEL_E2E_PASSWORD=… node --test tests/e2e/launch.test.mjs
+git clone https://github.com/they-x/LAUNCH.git
+cd LAUNCH
+sudo env ADMIN_FQDN=panel.example.com FILES_FQDN=cdn.example.com bash install.sh
+curl -fsS http://127.0.0.1:8080/api/health
 ```
 
-`frontend/src/socle` est une copie du socle de la suite : on le change dans le dépôt CONNECT, puis on le recopie avec `node socle/sync.mjs <LAUNCH>/frontend`.
+Save the initial administrator password shown once in your terminal. Keep `.env`, `.packpanel-signing/` and the data under `/srv/packpanel` backed up together. Installed launchers rely on your signing key for future updates.
 
-Les noms techniques `packpanel` (manifeste `packpanel.json`, conteneurs, base, cookie, variables) restent : les launchers déjà installés en dépendent.
+## Publish your first pack
+
+1. Open **Nouveau pack**. Choose a name, Minecraft version and loader.
+2. In **Fichiers**, upload a harmless test file such as `config/welcome.txt`. Review the changes under **Publier**, add a note and publish.
+3. Replace `northstar` with the pack slug and inspect the public manifest.
+
+```sh
+curl -fsS https://cdn.example.com/northstar/packpanel.json
+```
+
+4. Edit the test file and publish again. Restore the first release in **Versions** and check the same URL.
+5. Under **Launcher**, prepare and share a build for your target platform. Test it with a fresh player profile before sending the link to your community.
+
+Already distributing a pack? [Test the MineLaunched-compatible manifest](docs/MINELAUNCHED.md) alongside your current setup. Compatibility covers the file manifest. Accounts, themes and plugins need separate handling.
+
+## Team sign-in
+
+Local accounts work out of the box. For single sign-on, [register LAUNCH in CONNECT](https://github.com/they-x/CONNECT/blob/master/docs/LAUNCH.md) and grant an app administrator access before switching. Enabling CONNECT disables local panel sign-in.
+
+## Documentation
+
+[Operator guide](docs/OPERATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Development and tests](CONTRIBUTING.md)
+
+Upgrading from PackPanel? Read the [migration notes](docs/OPERATIONS.md#upgrading-from-packpanel-2) first. Existing installations still use names such as `packpanel.json`, `@packpanel` and `PACKPANEL_*`.
+
+[MIT](LICENSE) · Bundled fonts retain their [own licenses](frontend/src/socle/fonts). LAUNCH is independent of MineLaunched, Mojang and Microsoft. This is an unofficial Minecraft project.

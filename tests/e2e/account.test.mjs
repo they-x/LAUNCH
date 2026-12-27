@@ -3,7 +3,7 @@
 // there are no local accounts then, so only the CONNECT test runs.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -52,10 +52,11 @@ after(async () => {
 describe('LAUNCH', { concurrency: true }, () => {
   test('password, two-step sign-in, recovery code, devices, SSH key', { skip: CONNECT }, async () => {
     const name = `perso-${tag}`;
-    const user = await (await call('POST', '/api/users', { username: name, password: 'PremierMot1234', role: 'operator' })).json();
+    const initialPassword = `Test-Aa1-${randomBytes(18).toString("hex")}`;
+    const user = await (await call('POST', '/api/users', { username: name, password: initialPassword, role: 'operator' })).json();
     const context = await newContext();
     const page = await open(context, '/compte');
-    await signIn(page, name, 'PremierMot1234');
+    await signIn(page, name, initialPassword);
     await page.getByRole('heading', { name: 'Mon compte' }).waitFor();
     // Clé SSH
     execFileSync('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-C', 'portable', '-f', path.join(work, 'cle')]);
@@ -75,7 +76,7 @@ describe('LAUNCH', { concurrency: true }, () => {
     // Mot de passe : l'autre appareil est déconnecté
     const other = await newContext();
     const second = await open(other, '/');
-    await signIn(second, name, 'PremierMot1234');
+    await signIn(second, name, initialPassword);
     await second.getByRole('heading', { name: 'Mes packs', level: 1 }).waitFor();
     await page.reload();
     await page.getByRole('button', { name: 'Déconnecter', exact: true }).waitFor();
@@ -83,7 +84,7 @@ describe('LAUNCH', { concurrency: true }, () => {
     await page.getByLabel('Nouveau mot de passe').fill('DeuxiemeMot1234');
     await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
     await page.getByText(/incorrect/i).first().waitFor();
-    await page.getByLabel('Mot de passe actuel').fill('PremierMot1234');
+    await page.getByLabel('Mot de passe actuel').fill(initialPassword);
     await page.getByRole('button', { name: 'Changer le mot de passe' }).click();
     await page.getByRole('status').filter({ hasText: 'Mot de passe changé' }).waitFor();
     await second.reload();

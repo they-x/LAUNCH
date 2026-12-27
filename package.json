@@ -1,7 +1,7 @@
 {
   "name": "packpanel",
   "version": "3.0.0",
-  "description": "LAUNCH : packs Minecraft et launchers",
+  "description": "Self-hosted Minecraft modpack publishing and branded desktop launchers. Stage files in the browser or over SFTP, publish releases and roll back.",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -9,6 +9,7 @@
     "frontend"
   ],
   "scripts": {
+    "demo": "node scripts/manifest-demo.mjs",
     "build:protocol": "npm run build --workspace=@packpanel/protocol",
     "build": "npm run build --workspace=@packpanel/protocol && npm run build --workspace=@packpanel/engine && npm run build --workspace=@packpanel/templates && npm run build --workspace=@packpanel/sdk && npm run build --workspace=@packpanel/launcher && npm run build --workspace=packpanel-backend && npm run build --workspace=packpanel-frontend",
     "test": "npm run test --workspaces"

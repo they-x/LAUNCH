@@ -1,7 +1,9 @@
-# Security reporting
+# Reporting a vulnerability
 
-Please contact the repository maintainer privately to report a vulnerability. If GitHub's **Security → Report a vulnerability** option is available, use it. Do not put credentials, exploit details involving a live deployment, session tokens or private backups in public issues.
+[Send a private security advisory](https://github.com/they-x/LAUNCH/security/advisories/new) for suspected vulnerabilities in LAUNCH. Maintainers focus on the latest revision of `master`. If private reporting is unavailable, open a public issue asking for a private contact and omit technical details.
 
-Include the affected source revision, route or runtime, steps to reproduce, expected impact and sanitized evidence. Current maintenance targets the latest source on the default branch.
+Include the revision, component, expected behavior, observed impact and a minimal reproduction on an installation you control. Use synthetic data. Remove credentials, cookies, private keys, backups and identifying information. Please coordinate disclosure with the maintainers.
 
-Deployment credentials are generated per installation. The admin/API listener and public distribution listener serve different purposes; configure HTTPS and access policies accordingly. See [security architecture](docs/SECURITY.md) and [operations](docs/OPERATIONS.md).
+If a credential was exposed, revoke or rotate it at the issuing service. Removing a post or commit cannot recall copies already downloaded.
+
+See [deployment security and dependency status](docs/SECURITY.md) for key handling, public file exposure and the desktop dependency advisory.
