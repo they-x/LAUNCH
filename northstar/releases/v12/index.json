@@ -1,0 +1,12 @@
+[
+  {
+    "path": "config/",
+    "checksumSHA1": false,
+    "url": "https://they-x.github.io/LAUNCH/northstar/releases/v12/config/"
+  },
+  {
+    "path": "config/welcome.txt",
+    "checksumSHA1": "c3c15188b806b25678202a46fcc460b25ae07f9e",
+    "url": "https://they-x.github.io/LAUNCH/northstar/releases/v12/config/welcome.txt"
+  }
+]

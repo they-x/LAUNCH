@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LAUNCH — Self-hosted Minecraft modpacks and custom launchers</title>
+  <meta name="description" content="Try a modpack update and rollback in your browser. LAUNCH is an MIT-licensed Minecraft pack manager with a shared SFTP workspace and branded desktop launchers.">
+  <link rel="canonical" href="https://they-x.github.io/LAUNCH/">
+  <meta property="og:title" content="LAUNCH — Roll back a Minecraft modpack update">
+  <meta property="og:description" content="Stage a change, publish it, then restore the previous release. Try this local simulation with real LAUNCH manifests.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://they-x.github.io/LAUNCH/">
+  <meta property="og:image" content="https://they-x.github.io/LAUNCH/assets/social.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="A bad update? Roll it back. Publish Minecraft modpacks on your own server.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#070708">
+  <link rel="icon" href="assets/symbol.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/Inter.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="site.css">
+  <script defer src="samples.js"></script>
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <header class="frame"><a class="brand" href="./" aria-label="LAUNCH home"><img src="assets/symbol.svg" alt=""><img src="assets/wordmark.svg" alt="LAUNCH"></a>
+    <nav><a href="#setup">Install</a><a href="https://github.com/they-x/LAUNCH/blob/master/docs/USER_GUIDE.md">Guide</a><a class="source" href="https://github.com/they-x/LAUNCH">GitHub <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main>
+    <section class="frame intro" aria-label="LAUNCH overview">
+      <div class="lead">
+        <p class="eyebrow"><i></i> MINECRAFT &nbsp; / &nbsp; MODPACKS</p>
+        <h1>A bad update?<br>Roll it back<span>.</span></h1>
+        <p class="pitch">Publish a Minecraft modpack from your own server. Restore a working release without sending players a new link.</p>
+        <div class="ctas">
+          <a class="primary" href="#demo">Try a rollback <span aria-hidden="true">↓</span></a>
+          <a class="plain" href="https://github.com/they-x/LAUNCH#install-on-linux">Self-host LAUNCH <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="note">MIT license &nbsp;·&nbsp; Docker Compose &nbsp;·&nbsp; Optional SSO</p>
+      </div>
+      <section id="demo" aria-label="Interactive release simulation">
+        <div class="box">
+          <div class="top"><div class="pack"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" fill="#25252b" rx="8"/><path d="M18 5 31 12 18 19 5 12Z" fill="#fff"/><path d="M5 14 17 21V32L5 25Z" fill="#99999d"/><path d="M19 21 31 14V25L19 32Z" fill="#e52222"/></svg><strong>Northstar</strong></div><span class="tag">SAMPLE PACK</span></div>
+          <div class="steps" aria-hidden="true"><span>01 &nbsp; Stage</span><span>02 &nbsp; Publish</span><span>03 &nbsp; Restore</span></div>
+          <div class="file"><div class="top"><code>config/welcome.txt</code><span class="status" id="workspace">Ready</span></div>
+          <p id="draft">Meet at the old bridge.</p></div>
+          <div class="live" aria-live="polite" aria-atomic="true">
+            <div class="top"><span class="eyebrow">NEXT PLAYER SYNC</span><b id="version">v12</b></div>
+            <p id="message">Meet at the old bridge.</p>
+            <small><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="9" width="12" height="9" rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3"/></svg> options.txt stays on the player’s device</small>
+            <p id="explain">Stage a new welcome message. Players will still see v12.</p>
+          </div>
+          <div class="controls"><button id="action" disabled>Stage new message</button><button id="reset" title="Reset demo" aria-label="Reset demo" disabled>↺</button></div>
+          <details id="manifest"><summary>Inspect the live sample manifest</summary><pre id="json"></pre>
+          <a href="northstar/releases/v12/index.json" id="raw">Open JSON file ↗</a></details>
+          <noscript>Enable JavaScript for the demo or inspect <a href="northstar/releases/v12/index.json">v12</a> and <a href="northstar/releases/v13/index.json">v13</a>.</noscript>
+        </div>
+        <p class="caption">Local simulation using two files from the <a href="https://github.com/they-x/LAUNCH/blob/ef044539/backend/src/storage/manifest.ts">LAUNCH manifest builder</a>. No login, uploads or live server changes.</p>
+      </section>
+    </section>
+    <div class="frame band"><span>Vanilla</span><span>Fabric</span><span>Forge</span><span>NeoForge</span><span>Quilt</span></div>
+    <section class="frame lower" id="setup">
+      <div><p class="eyebrow"><i></i> ON YOUR SERVER</p><h2>One pack.<br>One place to ship<span>.</span></h2>
+      <p class="pitch">Use the browser or SFTP. Both edit the same workspace. Keep auto-publish off until you’re ready to share a release.</p>
+      <a class="plain" href="https://github.com/they-x/LAUNCH/blob/master/docs/MINELAUNCHED.md">Testing a MineLaunched file feed? <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="links">
+        <a href="https://github.com/they-x/LAUNCH#install-on-linux"><strong>Install on Linux</strong><small>Use Docker Compose with separate panel and file hosts.</small></a>
+        <a href="https://github.com/they-x/LAUNCH/blob/master/docs/USER_GUIDE.md"><strong>Publish your first pack</strong><small>Set optional mods, preserve player settings and brand a launcher.</small></a>
+        <a href="https://github.com/they-x/LAUNCH/issues/new/choose"><strong>Tell us what happened</strong><small>Share your OS, loader and the first step that got in your way.</small></a>
+      </div>
+    </section>
+    <aside class="frame"><strong>Before your first deployment</strong> &nbsp; The admin panel is in French with an English guide. The player page and launcher support English and French. Desktop testing covers Windows x64 with offline sign-in. Microsoft sign-in is incomplete. Read the <a href="https://github.com/they-x/LAUNCH/blob/master/docs/SECURITY.md">desktop dependency advisory</a> before distributing a build.</aside>
+  </main>
+  <footer class="frame"><span>LAUNCH by <a href="https://github.com/they-x">they-x</a> &nbsp;·&nbsp; <a href="https://github.com/they-x/LAUNCH/blob/master/LICENSE">MIT</a></span><span>Unofficial Minecraft project. Independent of Mojang, Microsoft and MineLaunched.</span></footer>
+</body>
+</html>
