@@ -95,7 +95,7 @@ describe('Desktop launch lifecycle', () => {
     await invoke('saveSettings', { ramMb: 2048, customJvmArgs: '-Drelease.test=true -Dlabel="two words"' });
     await invoke('loginOffline', 'Player');
     await invoke('launchInstance', {});
-    expect(state.launch).toHaveBeenCalledWith(expect.objectContaining({ maxMemoryMb: 2048, customJvmArgs: ['-Drelease.test=true', '-Dlabel=two words'] }));
+    expect(state.launch).toHaveBeenCalledWith(expect.objectContaining({ maxMemoryMb: 2048, customJvmArgs: ['-Drelease.test=true', '-Dlabel=two words', expect.stringMatching(/^-Dlaunch\.reader=[a-f0-9]{64}$/)] }));
     await expect(invoke('saveSettings', { ramMb: 2048, customJvmArgs: '-Dbroken="quote' })).rejects.toThrow('guillemet');
   });
   it('follows the recommended memory until the player chooses, within what the computer can give', async () => {

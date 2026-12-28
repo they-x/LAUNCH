@@ -424,3 +424,25 @@ CREATE TABLE IF NOT EXISTS sftp_codes (
     expires_at TIMESTAMPTZ NOT NULL,
     used_at TIMESTAMPTZ
 );
+
+-- Integrations: what a pack's own server tells the launchers, such as quest progress. See docs/INTEGRATIONS.md.
+CREATE TABLE IF NOT EXISTS integrations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    instance_id UUID NOT NULL REFERENCES instances(id) ON DELETE CASCADE,
+    key VARCHAR(32) NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    catalog JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ,
+    UNIQUE (instance_id, key)
+);
+CREATE TABLE IF NOT EXISTS integration_players (
+    integration_id UUID NOT NULL REFERENCES integrations(id) ON DELETE CASCADE,
+    player VARCHAR(64) NOT NULL,
+    readers TEXT[] NOT NULL,
+    progress JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (integration_id, player)
+);
+CREATE INDEX IF NOT EXISTS idx_integration_players_readers ON integration_players USING GIN (readers);
+CREATE INDEX IF NOT EXISTS idx_integration_players_updated ON integration_players(updated_at);

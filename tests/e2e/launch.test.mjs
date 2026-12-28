@@ -2,6 +2,7 @@
 // PACKPANEL_E2E_URL, PACKPANEL_E2E_LOGIN, PACKPANEL_E2E_PASSWORD; SHOTS=<folder> keeps screenshots.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -320,6 +321,46 @@ test('launcher: turn on, look, colour, image, player page', async () => {
   await player.getByText(/Ce téléchargement est fermé|Aucun installeur/).first().waitFor();
   await shot('page-joueurs', player);
   await player.close();
+});
+
+test('integrations: a server reports progress, only the right launcher reads it', async () => {
+  await section('joueurs');
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).last().click();
+  await dialog('Ajouter une intégration').getByRole('textbox').fill('quests');
+  await dialog('Ajouter une intégration').getByRole('button', { name: 'Ajouter' }).click();
+  const shown = dialog('Clé de l’intégration');
+  await shown.waitFor();
+  await shot('integration-cle');
+  const [url, token] = await shown.locator('[title]').evaluateAll(nodes => nodes.map(node => node.title).filter(Boolean));
+  await shown.getByRole('button', { name: 'C’est copié' }).click();
+  const send = (what, body, key = token) => fetch(`${url}/${what}`, { method: 'PUT', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(response => response.status);
+  const read = async secret => (await (await fetch(url.replace(/\/quests$/, ''), { headers: secret ? { authorization: `Bearer ${secret}` } : {} })).json()).integrations;
+  const catalog = { protocol: 1, title: { en: 'Quests', fr: 'Quêtes' }, groups: [{ id: 'A1', title: 'First steps', total: 4 }] };
+  const secret = randomBytes(32).toString('base64url'), other = randomBytes(32).toString('base64url');
+  const player = { player: 'p1', name: 'Alex', readers: [createHash('sha256').update(secret).digest('hex')], done: { A1: 2 }, next: [{ title: 'Mine iron', group: 'A1' }] };
+  assert.equal(await send('catalog', catalog, other), 401);
+  assert.deepEqual(await read(secret), []);
+  assert.equal(await send('catalog', { ...catalog, protocol: 9 }), 400);
+  assert.equal(await send('catalog', catalog), 204);
+  assert.equal(await send('players', { protocol: 1, players: [player] }), 200);
+  const [mine] = await read(secret);
+  assert.equal(mine.key, 'quests');
+  assert.deepEqual(mine.catalog, catalog);
+  assert.deepEqual(mine.players.map(one => [one.name, one.done.A1, one.next[0].title]), [['Alex', 2, 'Mine iron']]);
+  for (const stranger of [other, player.readers[0].slice(0, 43), '']) assert.deepEqual((await read(stranger))[0].players, []);
+  await page.reload();
+  await page.getByText('1 joueur suivi').waitFor();
+  await shot('integrations');
+  assert.equal(await send('players', { protocol: 1, players: [{ ...player, readers: [] }] }), 200);
+  assert.deepEqual((await read(secret))[0].players, []);
+  await page.getByRole('button', { name: 'Changer la clé : quests' }).click();
+  await dialog('Changer la clé').getByRole('button', { name: 'Changer la clé' }).click();
+  await shown.getByRole('button', { name: 'C’est copié' }).click();
+  assert.equal(await send('catalog', catalog), 401);
+  await page.getByRole('button', { name: 'Retirer : quests' }).click();
+  await dialog('Retirer quests').getByRole('button', { name: 'Retirer' }).click();
+  await page.getByText('Aucune pour l’instant.').waitFor();
+  assert.deepEqual(await read(secret), []);
 });
 
 test('SFTP: create the password and work with a real client', async () => {

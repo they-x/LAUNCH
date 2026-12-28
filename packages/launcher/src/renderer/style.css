@@ -17,7 +17,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .backdrop { position: fixed; inset: 0; z-index: -1; background: #101116 url('landscape.svg') center / cover; }
 .custom-background { position: absolute; inset: 0; background: center / cover; }
 .backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, #0a0a0bf2, #0a0a0b66 45%, #0a0a0b40), linear-gradient(90deg, #0a0a0b99, transparent 60%); transition: background-color .25s; }
-body[data-tab=settings] .backdrop::after { background-color: #0a0a0be0; }
+body:is([data-tab=settings], [data-tab=progress]) .backdrop::after { background-color: #0a0a0be0; }
 
 .titlebar { height: 46px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding-left: 22px; -webkit-app-region: drag; }
 #window-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--soft); }
@@ -110,6 +110,29 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 6px
 #memory-reset { margin-top: 8px; }
 .hint { font-size: 12px; color: var(--soft); margin: 6px 0 0; }
 .share { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+
+#home-progress progress { max-width: 220px; }
+.home-progress-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#progress-panel { max-width: 980px; padding: 8px 0 12px 8px; }
+#progress-offline { margin-bottom: 12px; }
+.integration + .integration { margin-top: 36px; }
+.integration .page-heading { padding-bottom: 18px; }
+.integration progress { display: block; width: 100%; flex: none; }
+.page-heading progress { height: 8px; margin-top: 14px; }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.steps-card, .chapter { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.steps-card { padding: 16px 18px; }
+.steps-card h2 { font-size: 14px; font-weight: 600; }
+.integration ul { list-style: none; margin: 0; padding: 0; }
+.steps-card li { padding-top: 10px; }
+.steps-card strong, .chapter strong { display: block; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.integration small { font-size: 12px; color: var(--soft); }
+.section-title { margin: 24px 0 10px; font-size: 14px; font-weight: 600; }
+.integration .chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.chapter { padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: baseline; }
+.chapter small { font-variant-numeric: tabular-nums; }
+.chapter progress { grid-column: 1 / -1; height: 4px; }
+.chapter.complete { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 
 #settings-panel { max-width: 760px; padding: 8px 0 12px 8px; }
 .page-heading { padding-bottom: 20px; }

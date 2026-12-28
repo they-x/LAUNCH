@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download, Trash2 } from 'lucide-react';
+import { Download, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { EmptyState, IconButton } from '@/socle';
-import { api, get } from '@/lib/api';
+import { api, get, post } from '@/lib/api';
 import { client, useMe } from '@/lib/data';
 import { ago, baseName, fullDate, packUrl, plural } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import type { Pack } from '@/lib/types';
-import { AsyncButton, confirmDialog, Dialog, openDialog, Panel, Spinner, Toggle } from '@/components/ui';
+import { AsyncButton, confirmDialog, CopyLine, Dialog, openDialog, Panel, promptDialog, Spinner, Toggle } from '@/components/ui';
 import { PathList } from '@/components/PathList';
 import { SaveBar, useDraft } from '@/components/useDraft';
 import { savePack } from './save';
@@ -41,6 +41,7 @@ export function PlayersSection({ pack }: { pack: Pack }) {
         <Panel title="Dossiers nettoyés" text="Les fichiers ajoutés à la main par un joueur y sont retirés, pour éviter les mods en trop.">
           <PathList packId={pack.id} folders label="Dossier à nettoyer" placeholder="mods" disabled={!write} empty="Aucun nettoyage." value={value.cleanupRules} onChange={cleanupRules => set({ cleanupRules })} />
         </Panel>
+        <Integrations pack={pack} />
         {me?.role === 'admin' && <>
           <Panel title="Sauvegarde des options">
             <Toggle on={value.playerBackup} onChange={playerBackup => set({ playerBackup })} label="Proposer aux joueurs de sauvegarder leurs options" hint="Touches, vidéo, sons. Elles sont gardées ici, liées à leur compte Minecraft, et reviennent sur un autre ordinateur." />
@@ -50,6 +51,55 @@ export function PlayersSection({ pack }: { pack: Pack }) {
       </div>
       <SaveBar show={changed && write} onCancel={reset} onSave={async () => { await savePack(pack, dirty); reset(); toast(pack.active ? 'Enregistré. Publie pour l’envoyer aux joueurs.' : 'Enregistré.'); }} />
     </div>
+  );
+}
+
+interface Integration { key: string; seenAt: string | null; ready: boolean; players: number; url: string }
+interface NewToken { token: string; integrations: Integration[] }
+function Integrations({ pack }: { pack: Pack }) {
+  const queryKey = ['integrations', pack.id];
+  const base = `/api/packs/${pack.id}/integrations`;
+  const { data } = useQuery({ queryKey, queryFn: () => get<{ integrations: Integration[] }>(base).then(result => result.integrations) });
+  const write = pack.access.write;
+  const show = ({ token, integrations }: NewToken, key: string) => {
+    client.setQueryData(queryKey, integrations);
+    const url = integrations.find(one => one.key === key)?.url ?? '';
+    void openDialog(close => (
+      <Dialog title="Clé de l’intégration" onClose={() => close(null)} guard footer={<AsyncButton primary onClick={() => close(null)}>C’est copié</AsyncButton>}>
+        <p className="mb-4 text-[15px] text-muted">Donne ces deux lignes au serveur de jeu. La clé ne sera plus affichée.</p>
+        <div className="grid gap-2"><CopyLine label="Adresse" value={url} /><CopyLine label="Clé" value={token} secret /></div>
+      </Dialog>
+    ));
+  };
+  const add = async () => {
+    let made: NewToken | undefined;
+    const key = await promptDialog({ title: 'Ajouter une intégration', label: 'Nom', hint: 'Par exemple quests. Lettres minuscules, chiffres et tirets.', action: 'Ajouter', run: async value => { made = await post<NewToken>(base, { key: value }); } });
+    if (key && made) show(made, key);
+  };
+  const renew = async (key: string) => {
+    let made: NewToken | undefined;
+    const done = await confirmDialog({ title: 'Changer la clé', action: 'Changer la clé', text: 'L’ancienne clé cesse tout de suite de fonctionner. La progression déjà reçue est gardée.', run: async () => { made = await post<NewToken>(`${base}/${key}/token`); } });
+    if (done && made) show(made, key);
+  };
+  const remove = (key: string) => confirmDialog({
+    title: `Retirer ${key}`, action: 'Retirer', text: 'La progression reçue est effacée et disparaît du launcher.',
+    run: async () => { client.setQueryData(queryKey, (await api<{ integrations: Integration[] }>('DELETE', `${base}/${key}`)).integrations); }
+  });
+  return (
+    <Panel title="Intégrations" text="Le serveur de jeu envoie la progression des joueurs, par exemple leurs quêtes. Chacun voit la sienne dans le launcher, même sans lancer le jeu."
+      action={write ? <AsyncButton small onClick={add}><Plus size={16} />Ajouter</AsyncButton> : undefined}>
+      {!data ? <Spinner /> : !data.length ? <p className="text-[14px] text-muted">Aucune pour l’instant.</p> : (
+        <ul className="divide-y divide-line">
+          {data.map(one => (
+            <li key={one.key} className="flex items-center gap-3 py-2 text-[14px]">
+              <div className="min-w-0 flex-1"><b>{one.key}</b><span className="block text-[13px] text-muted">{one.seenAt ? <>{plural(one.players, 'joueur suivi', 'joueurs suivis')}, vu {ago(one.seenAt)}</> : 'Le serveur ne s’est pas encore connecté.'}</span></div>
+              {write && <><IconButton label={`Changer la clé : ${one.key}`} size={36} onClick={() => void renew(one.key)}><KeyRound size={16} /></IconButton>
+                <IconButton label={`Retirer : ${one.key}`} size={36} onClick={() => void remove(one.key)}><Trash2 size={16} /></IconButton></>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 

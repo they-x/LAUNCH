@@ -31,6 +31,8 @@ const translations = {
     logPrivacy: 'Relis le journal avant de le transmettre. Il peut contenir des messages de jeu.',
     logCopied: 'Diagnostic copié.', logEmpty: 'Aucun diagnostic disponible.',
     optionalTitle: 'Fichiers facultatifs', optionalHint: 'Tes choix s’appliqueront lors de la prochaine préparation ou du prochain lancement.',
+    progressTab: 'Progression', progressOpen: 'Voir', progressNext: 'À faire maintenant', progressRecent: 'Derniers succès', progressCount: '{done} sur {total}',
+    progressFirst: 'Joue une première fois avec ce launcher. Ta progression s’affichera ici.', progressOffline: 'Hors ligne. Voici la dernière progression reçue.', progressAt: 'Reçue {when}', progressUntitled: 'Chapitres',
     ready: 'Prêt à jouer.', preparing: 'Préparation…', runningButton: 'Jeu en cours', stopping: 'Arrêt en cours…', cancelling: 'Annulation après l’étape en cours…', cancel: 'Annuler le lancement', stopped: 'Minecraft est arrêté.',
     stopUnavailable: 'Ferme Minecraft depuis sa fenêtre ou réessaie quand le jeu répond.',
     programUpdateTitle: 'Mise à jour du launcher', programUpdateApply: 'Redémarrer et mettre à jour',
@@ -74,6 +76,8 @@ const translations = {
     logPrivacy: 'Review the log before sharing it. It can contain in-game messages.',
     logCopied: 'Diagnostics copied.', logEmpty: 'No diagnostics yet.',
     optionalTitle: 'Optional files', optionalHint: 'Your choices will take effect the next time you prepare or launch the pack.',
+    progressTab: 'Progress', progressOpen: 'View', progressNext: 'Do next', progressRecent: 'Latest achievements', progressCount: '{done} of {total}',
+    progressFirst: 'Play once with this launcher. Your progress will show here.', progressOffline: 'Offline. This is the last progress received.', progressAt: 'Received {when}', progressUntitled: 'Chapters',
     ready: 'Ready to play.', preparing: 'Preparing…', runningButton: 'Game running', stopping: 'Stopping…', cancelling: 'Cancelling after the current step…', cancel: 'Cancel launch', stopped: 'Minecraft has stopped.',
     stopUnavailable: 'Close Minecraft from its window or try again once the game is responding.',
     programUpdateTitle: 'Launcher update', programUpdateApply: 'Restart and update',
@@ -113,6 +117,7 @@ let cloudSettings;
 let cloudBusy = false;
 let backupStatus = '';
 let backupWarning = false;
+let integrations = { integrations: [], offline: false };
 const log = line => { el('logs').textContent = (el('logs').textContent + line + '\n').slice(-60000); el('logs').scrollTop = el('logs').scrollHeight; };
 function status(key, variables = {}, error = false) {
   statusKey = key; statusVariables = variables; statusError = error;
@@ -248,7 +253,7 @@ function setLanguage(value) {
   if (saved) el('settings-status').textContent = t('saved');
   el('log-copy-status').textContent = logCopyStatus ? t(logCopyStatus) : '';
   if (progressEvent && busy) renderProgress(progressEvent); else status(statusKey, statusVariables, statusError);
-  updateMemory(); updateButtons(); renderShortcuts();
+  updateMemory(); updateButtons(); renderShortcuts(); renderProgressPage();
 }
 el('language-fr').onclick = () => setLanguage('fr'); el('language-en').onclick = () => setLanguage('en');
 for (const name of ['minimize', 'maximize', 'close']) el('window-' + name).onclick = () => action(() => api.windowControl(name));
@@ -275,14 +280,17 @@ async function action(fn) {
     status(key, {}, true);
   }
 }
-function tab(showSettings) {
-  el('home-panel').hidden = showSettings; el('settings-panel').hidden = !showSettings;
-  el('home-tab').classList.toggle('selected', !showSettings); el('settings-tab').classList.toggle('selected', showSettings);
-  document.body.dataset.tab = showSettings ? 'settings' : 'home';
-  el('home-tab').setAttribute('aria-pressed', String(!showSettings)); el('settings-tab').setAttribute('aria-pressed', String(showSettings));
+const TABS = ['home', 'progress', 'settings'];
+function tab(name) {
+  for (const one of TABS) {
+    el(one + '-panel').hidden = one !== name;
+    el(one + '-tab').classList.toggle('selected', one === name); el(one + '-tab').setAttribute('aria-pressed', String(one === name));
+  }
+  document.body.dataset.tab = name;
 }
-el('home-tab').onclick = () => tab(false);
-el('settings-tab').onclick = () => { tab(true); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
+el('home-tab').onclick = () => tab('home');
+el('progress-tab').onclick = el('home-progress-open').onclick = () => { tab('progress'); void refreshProgress(); };
+el('settings-tab').onclick = () => { tab('settings'); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
 function renderCloud() {
   el('share-game-logs').hidden = !cloudSettings?.available;
   if (cloudSettings) el('share-logs').checked = cloudSettings.shareLogs;
@@ -343,8 +351,102 @@ function chooseMemory() { automaticMemory = false; updateMemory(); }
 el('ram').oninput = chooseMemory;
 el('ram-range').oninput = () => { el('ram').value = el('ram-range').value; chooseMemory(); };
 el('memory-reset').onclick = () => { automaticMemory = true; setMemoryPlan(settings.memory); };
-el('memory-adjust').onclick = () => { tab(true); el('ram').focus(); };
+el('memory-adjust').onclick = () => { tab('settings'); el('ram').focus(); };
 el('settings-form').onsubmit = event => { event.preventDefault(); action(async () => { await api.saveSettings(values()); saved = true; el('settings-status').textContent = t('saved'); }); };
+/* Progress reported by the pack's server: see docs/INTEGRATIONS.md. */
+const say = value => typeof value === 'string' ? value : value[language] ?? value.en ?? Object.values(value)[0];
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function bar(done, total) {
+  const node = document.createElement('progress');
+  node.max = total || 1; node.value = Math.min(done, total);
+  return node;
+}
+/** The nickname chosen here, or the last player seen with this launcher. */
+const playerOf = players => players.find(player => player.name.toLowerCase() === el('username').value.trim().toLowerCase()) ?? players[0];
+function totals({ catalog, players }) {
+  const player = playerOf(players);
+  const total = catalog.groups.reduce((sum, group) => sum + group.total, 0);
+  const done = catalog.groups.reduce((sum, group) => sum + Math.min(group.total, player?.done[group.id] ?? 0), 0);
+  return { player, total, done };
+}
+function ago(date) {
+  const minutes = Math.round((new Date(date) - Date.now()) / 60000);
+  const [value, unit] = Math.abs(minutes) < 60 ? [minutes, 'minute'] : Math.abs(minutes) < 1440 ? [Math.round(minutes / 60), 'hour'] : [Math.round(minutes / 1440), 'day'];
+  return new Intl.RelativeTimeFormat(language, { numeric: 'auto' }).format(value, unit);
+}
+function steps(title, list, groups) {
+  const card = make('section', 'steps-card');
+  const rows = make('ul');
+  rows.append(...list.map(step => {
+    const row = make('li');
+    const group = groups.get(step.group);
+    row.append(make('strong', '', say(step.title)), make('small', '', [group && say(group.title), step.at && ago(step.at)].filter(Boolean).join(' · ')));
+    return row;
+  }));
+  card.append(make('h2', '', title), rows);
+  return card;
+}
+function renderIntegration(integration) {
+  const { catalog } = integration;
+  const { player, total, done } = totals(integration);
+  const groups = new Map(catalog.groups.map(group => [group.id, group]));
+  const page = make('article', 'integration');
+  const heading = make('header', 'page-heading');
+  heading.append(make('h1', '', say(catalog.title)), make('p', '', player
+    ? `${player.name} · ${t('progressCount', { done, total })} · ${t('progressAt', { when: ago(player.updatedAt) })}` : t('progressFirst')), bar(done, total));
+  page.append(heading);
+  const lists = make('div', 'steps');
+  if (player?.next.length) lists.append(steps(t('progressNext'), player.next, groups));
+  if (player?.recent.length) lists.append(steps(t('progressRecent'), player.recent, groups));
+  if (lists.children.length) page.append(lists);
+  const sections = new Map();
+  for (const group of catalog.groups) {
+    const name = group.section ? say(group.section) : t('progressUntitled');
+    if (!sections.has(name)) sections.set(name, []);
+    sections.get(name).push(group);
+  }
+  for (const [name, list] of sections) {
+    const grid = make('ul', 'chapters');
+    grid.append(...list.map(group => {
+      const count = Math.min(group.total, player?.done[group.id] ?? 0);
+      const card = make('li', count && count === group.total ? 'chapter complete' : 'chapter');
+      card.append(make('strong', '', say(group.title)), make('small', '', `${count}/${group.total}`), bar(count, group.total));
+      return card;
+    }));
+    page.append(make('h2', 'section-title', name), grid);
+  }
+  return page;
+}
+function renderProgressPage() {
+  const list = integrations.integrations;
+  el('progress-tab').hidden = !list.length;
+  if (!list.length && document.body.dataset.tab === 'progress') tab('home');
+  el('progress-offline').hidden = !integrations.offline;
+  el('progress-list').replaceChildren(...list.map(renderIntegration));
+  const first = list.find(integration => integration.players.length);
+  el('home-progress').hidden = !first;
+  if (!first) return;
+  const { player, total, done } = totals(first);
+  el('home-progress-title').textContent = `${say(first.catalog.title)} · ${t('progressCount', { done, total })}`;
+  el('home-progress-detail').textContent = player.next.length ? `${t('progressNext')} : ${say(player.next[0].title)}` : '';
+  el('home-progress-bar').max = total || 1; el('home-progress-bar').value = done;
+}
+let readingProgress = false;
+async function refreshProgress() {
+  if (!config || readingProgress) return;
+  readingProgress = true;
+  try { integrations = await api.getIntegrations(); renderProgressPage(); }
+  catch (error) { log(error.message); }
+  finally { readingProgress = false; }
+}
+setInterval(() => { if (!document.hidden) void refreshProgress(); }, 60_000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshProgress(); });
+
 let shortcuts = [];
 let shortcutBusy = '';
 const SHORTCUT_TEXT = { desktop: 'shortcutDesktop', menu: 'shortcutMenu', steam: 'shortcutSteam' };
@@ -379,7 +481,7 @@ function renderShortcuts() {
 async function refreshShortcuts() { shortcuts = await api.getShortcuts(); renderShortcuts(); }
 el('open-folder').onclick = () => action(() => api.openGameDirectory());
 el('troubleshoot').onclick = () => {
-  tab(true);
+  tab('settings');
   el('logs-card').open = true;
   el('logs-card').scrollIntoView({ block: 'nearest' });
 };
@@ -476,6 +578,7 @@ action(async () => {
   el('ram').value = settings.ramMb; el('ram').max = settings.maximumMemoryMb; el('ram-range').max = settings.maximumMemoryMb; el('jvm-args').value = settings.customJvmArgs;
   el('microsoft').hidden = !config.auth.microsoft; el('username-field').hidden = !config.auth.offline;
   for (const [id, url] of [['discord', config.branding.discordUrl], ['website', config.branding.websiteUrl]]) if (url && /^https?:\/\//.test(url)) { el(id).href = url; el(id).hidden = false; }
+  void refreshProgress();
   await refreshCloud();
   el('logs').textContent = await api.getLastLog();
   updateMemory(); updateButtons();
@@ -491,8 +594,8 @@ const reachable = () => [...document.querySelectorAll('button, a[href], input, t
 function moveFocus(x, y) {
   const current = document.activeElement;
   const nodes = reachable();
-  const inSettings = !el('settings-panel').hidden;
-  if (!nodes.includes(current)) { (inSettings ? nodes.find(node => el('settings-panel').contains(node)) : el('play').disabled ? nodes[0] : el('play'))?.focus(); return; }
+  const panel = document.body.dataset.tab === 'home' ? null : el(document.body.dataset.tab + '-panel');
+  if (!nodes.includes(current)) { (panel ? nodes.find(node => panel.contains(node)) ?? el(document.body.dataset.tab + '-tab') : el('play').disabled ? nodes[0] : el('play'))?.focus(); return; }
   const from = current.getBoundingClientRect();
   const gap = (start, end, otherStart, otherEnd) => Math.max(0, otherStart - end, start - otherEnd);
   let best, score = Infinity;
@@ -513,8 +616,12 @@ function press(button) {
   if (button === 0) {
     if (node.matches?.('input:not([type=checkbox], [type=range]), textarea')) void api.openKeyboard();
     else if (node === document.body) moveFocus(0, 0); else node.click();
-  } else if (button === 1 || button === 4) { tab(false); node.blur(); }
-  else if (button === 5) { el('settings-tab').click(); node.blur(); }
+  } else if (button === 1) { tab('home'); node.blur(); }
+  else {
+    const shown = TABS.filter(name => !el(name + '-tab').hidden);
+    const at = shown.indexOf(document.body.dataset.tab) + (button === 5 ? 1 : -1);
+    if (shown[at]) { el(shown[at] + '-tab').click(); node.blur(); }
+  }
 }
 function readGamepads(now) {
   requestAnimationFrame(readGamepads);

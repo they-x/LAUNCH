@@ -7,6 +7,7 @@
   "exports": {
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
     "./launcher-update": { "types": "./dist/launcher-update.d.ts", "default": "./dist/launcher-update.js" },
+    "./integrations": { "types": "./dist/integrations.d.ts", "default": "./dist/integrations.js" },
     "./package.json": "./package.json"
   },
   "scripts": {
