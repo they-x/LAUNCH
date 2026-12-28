@@ -331,7 +331,7 @@ test('integrations: a server reports progress, only the right launcher reads it'
   const shown = dialog('Clé de l’intégration');
   await shown.waitFor();
   await shot('integration-cle');
-  const [url, token] = await shown.locator('[title]').evaluateAll(nodes => nodes.map(node => node.title).filter(Boolean));
+  const [url, token] = await shown.locator('span[title]').evaluateAll(nodes => nodes.map(node => node.title));
   await shown.getByRole('button', { name: 'C’est copié' }).click();
   const put = (what, body, key = token) => fetch(`${url}/${what}`, { method: 'PUT', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/octet-stream' }, body });
   const send = (what, body, key) => put(what, JSON.stringify(body), key).then(response => response.status);
