@@ -22,6 +22,14 @@ describe('installer pictures', () => {
     expect(icns.readUInt32BE(4)).toBe(icns.length);
   });
 
+  it('accepts a picture of a single pixel', async () => {
+    const pixel = await sharp({ create: { width: 1, height: 1, channels: 4, background: { r: 200, g: 0, b: 0, alpha: .5 } } }).png().toBuffer();
+    for (const pack of [{ ...art, icon: pixel }, { ...art, logo: pixel }]) {
+      expect(await sharp(await appIcon(pack)).metadata()).toMatchObject({ width: 1024, height: 1024 });
+      await steamArt(pack);
+    }
+  });
+
   it('gives the setup window a bitmap of the expected size', async () => {
     const panel = await setupPanel(art, 1);
     expect(panel.toString('latin1', 0, 2)).toBe('BM');

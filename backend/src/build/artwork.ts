@@ -11,6 +11,12 @@ const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };
 const input = (image: Buffer) => sharp(image, { limitInputPixels: 64_000_000, density: 288 }).rotate();
 const hex = (value: string) => /^#[0-9a-f]{6}$/i.test(value) ? value : '#e52222';
 
+/** Removes the empty border. Images under 3 pixels wide or high cannot be trimmed. */
+async function trimmed(image: Buffer) {
+  const { width = 0, height = 0 } = await sharp(image).metadata();
+  return width < 3 || height < 3 ? sharp(image) : sharp(image).trim({ threshold: 1 });
+}
+
 /** Mixes the accent with near black: 0 is black, 1 is the accent. */
 export function shade(accent: string, amount: number) {
   const channels = [1, 3, 5].map(at => Math.round(10 + (parseInt(hex(accent).slice(at, at + 2), 16) - 10) * amount));
@@ -75,7 +81,7 @@ export async function appIcon(art: PackArt, style: 'plain' | 'macos' = 'plain'):
     const square = width / height > .8 && width / height < 1.25;
     const { isOpaque } = await sharp(image).stats();
     if (square && isOpaque) tile = await rounded(image, size, radius);
-    else if (square && style === 'plain') tile = await sharp(image).trim({ threshold: 1 }).resize(size, size, { fit: 'contain', background: CLEAR }).png().toBuffer();
+    else if (square && style === 'plain') tile = await (await trimmed(image)).resize(size, size, { fit: 'contain', background: CLEAR }).png().toBuffer();
     else {
       const inner = Math.round(size * (square ? .76 : .88));
       const mark = await sharp(image).resize(inner, inner, { fit: 'contain', background: CLEAR }).png().toBuffer();
@@ -140,7 +146,7 @@ async function emblem(art: PackArt, width: number, height: number): Promise<Buff
     const logo = await input(art.logo).png().toBuffer();
     // An opaque logo is a picture: it looks better as a rounded tile.
     if ((await sharp(logo).stats()).isOpaque) return rounded(logo, Math.min(width, height), Math.min(width, height) * .18);
-    return sharp(logo).trim({ threshold: 1 }).resize(width, height, { fit: 'inside' }).png().toBuffer();
+    return (await trimmed(logo)).resize(width, height, { fit: 'inside' }).png().toBuffer();
   }
   return at(await appIcon(art), Math.min(width, height)).png().toBuffer();
 }
