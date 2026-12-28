@@ -275,7 +275,7 @@ test('versions: details, notes, pin, go back', async () => {
 test('settings are saved and published', async () => {
   await section('reglages');
   await page.getByLabel('Description').fill('Un pack pour les essais.');
-  await page.getByLabel('Mémoire maximale (Go)').fill('6');
+  await page.getByLabel('Mémoire recommandée (Go)').fill('6');
   await page.getByLabel('Adresse', { exact: true }).fill('play.example.com');
   await page.getByLabel('Java', { exact: true }).selectOption('21');
   await page.getByRole('switch', { name: /Effacer les vieilles versions/ }).click();
