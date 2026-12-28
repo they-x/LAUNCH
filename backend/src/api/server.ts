@@ -18,6 +18,8 @@ import { playerRoutes } from './routes/player';
 import { packRoutes } from './packs/packs';
 import { fileRoutes } from './packs/files';
 import { launcherRoutes, mediaRoutes } from './packs/launcher';
+import { integrationRoutes } from './packs/integrations';
+import { integrationServiceRoutes } from './routes/integrations';
 import { startSftpServer } from '../sftp/server';
 
 const server = Fastify({
@@ -69,11 +71,13 @@ async function main() {
     await packs.register(packRoutes);
     await packs.register(fileRoutes);
     await packs.register(launcherRoutes);
+    await packs.register(integrationRoutes);
   }, { prefix: '/api/packs' });
   await server.register(catalogRoutes, { prefix: '/api/v2' });
   await server.register(mediaRoutes, { prefix: '/api/v2' });
   await server.register(playerRoutes, { prefix: '/api/v2' });
   await server.register(playerServicesRoutes, { prefix: '/api/v2/player-services' });
+  await server.register(integrationServiceRoutes, { prefix: '/api/v2/player-services' });
   await server.register(compatibilityRoutes, { prefix: '/api/v2' });
 
   let sftp: SftpServer | null = null;

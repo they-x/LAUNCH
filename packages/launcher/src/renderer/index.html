@@ -16,6 +16,7 @@
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 3h7v7m0-7L10 14m0-10H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Zm5 5.5h.01m2.99 0h.01m2.99 0h.01"/></symbol>
+    <symbol id="i-progress" viewBox="0 0 24 24"><path d="M5 21V4m0 1h12l-2.5 4L17 13H5"/></symbol>
     <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
   </defs></svg>
   <div class="backdrop" aria-hidden="true"><div id="custom-background" class="custom-background" hidden></div></div>
@@ -34,6 +35,7 @@
     <aside class="rail">
       <nav aria-label="Navigation">
         <button id="home-tab" class="selected" aria-pressed="true"><svg><use href="#i-play"/></svg><span data-i18n="play">Jouer</span></button>
+        <button id="progress-tab" aria-pressed="false" hidden><svg><use href="#i-progress"/></svg><span data-i18n="progressTab">Progression</span></button>
         <button id="settings-tab" aria-pressed="false"><svg><use href="#i-settings"/></svg><span data-i18n="settings">Réglages</span></button>
       </nav>
       <div class="rail-links">
@@ -67,6 +69,11 @@
             </div>
           </section>
         </div>
+        <section class="notice" id="home-progress" hidden>
+          <span class="home-progress-text"><strong id="home-progress-title"></strong><span id="home-progress-detail"></span></span>
+          <progress id="home-progress-bar" max="1" value="0"></progress>
+          <button id="home-progress-open" class="secondary" type="button" data-i18n="progressOpen">Voir</button>
+        </section>
         <section class="notice" id="home-memory" hidden>
           <span><strong data-i18n="memoryAlert">Mémoire</strong><span id="home-memory-text" role="status"></span></span>
           <button id="memory-adjust" class="secondary" type="button" data-i18n="memoryAdjust">Régler la mémoire</button>
@@ -86,6 +93,10 @@
           <div id="progress-area" hidden><progress id="progress" value="0" max="100"></progress><span id="progress-value">0%</span></div>
           <label id="share-game-logs" class="hint share" hidden><input id="share-logs" type="checkbox" checked> <span data-i18n="shareLogs"></span></label>
         </div>
+      </section>
+      <section id="progress-panel" hidden>
+        <p id="progress-offline" class="hint" role="status" hidden data-i18n="progressOffline"></p>
+        <div id="progress-list"></div>
       </section>
       <section id="settings-panel" hidden>
         <div class="page-heading"><h1 data-i18n="settings">Paramètres</h1><p data-i18n="settingsDescription">Les bons réglages, pour votre façon de jouer.</p></div>
@@ -127,6 +138,7 @@
       </section>
     </main>
   </div>
+  <script src="progress.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

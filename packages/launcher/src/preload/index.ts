@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { AuthProfile, EngineProgressEvent, LauncherConfigV2 } from '@packpanel/protocol';
+import type { ProgressPage } from '@packpanel/protocol/integrations';
+import type { IntegrationsView } from '../main/integrations';
 import type { MemoryPlan } from '../main/memory';
 import type { PackStatus, PackSummary } from '../main/player-state';
 import type { Shortcut } from '../main/desktop-integration';
@@ -23,6 +25,8 @@ export interface PackPanelApi {
   getPackStatus: () => Promise<PackStatus>;
   setOptionalFile: (choice: { path: string; enabled: boolean }) => Promise<void>;
   prepareInstance: () => Promise<void>;
+  getIntegrations: () => Promise<IntegrationsView>;
+  getIntegrationPage: (key: string, part: string) => Promise<ProgressPage | null>;
   getCloudSettings: () => Promise<{ available: boolean; backupEnabled: boolean; backupActive: boolean; shareLogs: boolean }>;
   configureBackup: (key?: string) => Promise<void>;
   copyBackupKey: () => Promise<boolean>;
@@ -69,6 +73,8 @@ const api: PackPanelApi = {
   getPackStatus: () => ipcRenderer.invoke('launcher:getPackStatus'),
   setOptionalFile: choice => ipcRenderer.invoke('launcher:setOptionalFile', choice),
   prepareInstance: () => ipcRenderer.invoke('launcher:prepareInstance'),
+  getIntegrations: () => ipcRenderer.invoke('launcher:getIntegrations'),
+  getIntegrationPage: (key, part) => ipcRenderer.invoke('launcher:getIntegrationPage', key, part),
   getCloudSettings: () => ipcRenderer.invoke('launcher:getCloudSettings'),
   configureBackup: key => ipcRenderer.invoke('launcher:configureBackup', key),
   copyBackupKey: () => ipcRenderer.invoke('launcher:copyBackupKey'),

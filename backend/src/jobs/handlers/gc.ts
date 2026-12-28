@@ -16,6 +16,7 @@ const UNREFERENCED = `
 
 export async function handleGarbageCollection(): Promise<{ deletedVersions: number; deletedObjects: number; freedBytes: number }> {
   await query("DELETE FROM player_game_logs WHERE created_at < NOW() - INTERVAL '30 days'");
+  await query("DELETE FROM integration_players WHERE updated_at < NOW() - INTERVAL '180 days'");
   await query("DELETE FROM workspace_changes WHERE created_at < NOW() - INTERVAL '30 days'");
   await query("DELETE FROM sessions WHERE expires_at < NOW()");
   await query("DELETE FROM jobs WHERE status IN ('completed', 'failed', 'cancelled') AND created_at < NOW() - INTERVAL '30 days'");

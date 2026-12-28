@@ -14,6 +14,7 @@ import {
   InstanceSynchronizer
 } from '@packpanel/engine';
 import { PlayerCloud } from './player-cloud';
+import { Integrations } from './integrations';
 import { planMemory } from './memory';
 import { packSummarySchema, redactDiagnostics, summarizePack } from './player-state';
 import { downloadLauncherUpgrade, installLauncherUpgrade, installedWindowsRoot, type LauncherUpdateState } from './launcher-updater';
@@ -100,6 +101,15 @@ function playerCloud() {
   return new PlayerCloud(configuredInstance(),
     () => readPlayerFile('player-cloud.json'),
     content => writePlayerFile('player-cloud.json', content));
+}
+
+function integrations() {
+  return new Integrations(configuredInstance(), { read: readPlayerFile, write: writePlayerFile });
+}
+/** Following the progress is a comfort: a failure here must not stop the game. */
+function integrationArguments() {
+  try { return integrations().javaArguments(); }
+  catch (error) { recordLog(`Integrations: ${String(error)}`); return []; }
 }
 
 let gameSession: { id: string; player: string; token: string; played?: boolean; saveOptions?: () => Promise<void> } | undefined;
@@ -365,6 +375,8 @@ ipcMain.handle('launcher:prepareInstance', async () => {
     if (quitAfterGame && !mainWindow) app.quit();
   }
 });
+ipcMain.handle('launcher:getIntegrations', () => integrations().load());
+ipcMain.handle('launcher:getIntegrationPage', (_event, key: unknown, part: unknown) => integrations().page(key, part));
 ipcMain.handle('launcher:getCloudSettings', () => playerCloud().settings());
 ipcMain.handle('launcher:configureBackup', async (_event, value: unknown) => {
   if (launchInProgress || configuringBackup) throw new Error('Fermez Minecraft avant de modifier la sauvegarde.');
@@ -463,7 +475,7 @@ ipcMain.handle('launcher:launchInstance', async (_event: any, options: {
     optionalFiles: readOptionalChoices(),
     // The release about to start may recommend another amount than the one shown.
     maxMemoryMb: options.ramMb || (settings.automaticMemory ? recommendedMb => planMemory(recommendedMb, totalMemoryMb).automaticMb : settings.ramMb),
-    customJvmArgs: parseJvmArguments(settings.customJvmArgs),
+    customJvmArgs: [...parseJvmArguments(settings.customJvmArgs), ...integrationArguments()],
     beforeLaunch: async () => {
       session.saveOptions = await playerCloud().prepareOptions(instanceGameDir).catch(() => {
         reportCloudIssue();

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added **integrations**: a game server reports the progress of its players, and the launcher draws their quest book like the game does, without starting it. See [Integrations](docs/INTEGRATIONS.md).
 - **Mémoire recommandée** in the pack settings now reaches the launcher. Players who never changed their memory get that amount.
 - The launcher warns players whose computer has too little memory for the pack, and lowers the amount to one that leaves room for the system. It also warns about a manual amount that is too high or too low.
 - Fixed fractional memory amounts, which Java refused.

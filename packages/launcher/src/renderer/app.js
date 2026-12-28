@@ -31,6 +31,10 @@ const translations = {
     logPrivacy: 'Relis le journal avant de le transmettre. Il peut contenir des messages de jeu.',
     logCopied: 'Diagnostic copié.', logEmpty: 'Aucun diagnostic disponible.',
     optionalTitle: 'Fichiers facultatifs', optionalHint: 'Tes choix s’appliqueront lors de la prochaine préparation ou du prochain lancement.',
+    progressTab: 'Progression', progressOpen: 'Voir', progressNext: 'À faire maintenant', progressRecent: 'Derniers succès', progressCount: '{done} sur {total}',
+    progressFirst: 'Joue une première fois avec ce launcher. Ta progression s’affichera ici.', progressOffline: 'Hors ligne. Voici la dernière progression reçue.', progressAt: 'Reçue {when}', progressUntitled: 'Chapitres',
+    questTasks: 'Objectifs', quest_done: 'Terminée', quest_started: 'Commencée', quest_open: 'Disponible', quest_locked: 'Verrouillée', questZoomIn: 'Agrandir', questZoomOut: 'Réduire', questFit: 'Tout voir',
+    questUnknown: 'Rien de découvert ici pour l’instant.', questOffline: 'Ce chapitre s’affichera une fois en ligne.',
     ready: 'Prêt à jouer.', preparing: 'Préparation…', runningButton: 'Jeu en cours', stopping: 'Arrêt en cours…', cancelling: 'Annulation après l’étape en cours…', cancel: 'Annuler le lancement', stopped: 'Minecraft est arrêté.',
     stopUnavailable: 'Ferme Minecraft depuis sa fenêtre ou réessaie quand le jeu répond.',
     programUpdateTitle: 'Mise à jour du launcher', programUpdateApply: 'Redémarrer et mettre à jour',
@@ -74,6 +78,10 @@ const translations = {
     logPrivacy: 'Review the log before sharing it. It can contain in-game messages.',
     logCopied: 'Diagnostics copied.', logEmpty: 'No diagnostics yet.',
     optionalTitle: 'Optional files', optionalHint: 'Your choices will take effect the next time you prepare or launch the pack.',
+    progressTab: 'Progress', progressOpen: 'View', progressNext: 'Do next', progressRecent: 'Latest achievements', progressCount: '{done} of {total}',
+    progressFirst: 'Play once with this launcher. Your progress will show here.', progressOffline: 'Offline. This is the last progress received.', progressAt: 'Received {when}', progressUntitled: 'Chapters',
+    questTasks: 'Tasks', quest_done: 'Completed', quest_started: 'Started', quest_open: 'Available', quest_locked: 'Locked', questZoomIn: 'Zoom in', questZoomOut: 'Zoom out', questFit: 'Show all',
+    questUnknown: 'Nothing discovered here yet.', questOffline: 'This chapter will show once you are online.',
     ready: 'Ready to play.', preparing: 'Preparing…', runningButton: 'Game running', stopping: 'Stopping…', cancelling: 'Cancelling after the current step…', cancel: 'Cancel launch', stopped: 'Minecraft has stopped.',
     stopUnavailable: 'Close Minecraft from its window or try again once the game is responding.',
     programUpdateTitle: 'Launcher update', programUpdateApply: 'Restart and update',
@@ -248,7 +256,7 @@ function setLanguage(value) {
   if (saved) el('settings-status').textContent = t('saved');
   el('log-copy-status').textContent = logCopyStatus ? t(logCopyStatus) : '';
   if (progressEvent && busy) renderProgress(progressEvent); else status(statusKey, statusVariables, statusError);
-  updateMemory(); updateButtons(); renderShortcuts();
+  updateMemory(); updateButtons(); renderShortcuts(); renderProgressPage();
 }
 el('language-fr').onclick = () => setLanguage('fr'); el('language-en').onclick = () => setLanguage('en');
 for (const name of ['minimize', 'maximize', 'close']) el('window-' + name).onclick = () => action(() => api.windowControl(name));
@@ -275,14 +283,17 @@ async function action(fn) {
     status(key, {}, true);
   }
 }
-function tab(showSettings) {
-  el('home-panel').hidden = showSettings; el('settings-panel').hidden = !showSettings;
-  el('home-tab').classList.toggle('selected', !showSettings); el('settings-tab').classList.toggle('selected', showSettings);
-  document.body.dataset.tab = showSettings ? 'settings' : 'home';
-  el('home-tab').setAttribute('aria-pressed', String(!showSettings)); el('settings-tab').setAttribute('aria-pressed', String(showSettings));
+const TABS = ['home', 'progress', 'settings'];
+function tab(name) {
+  for (const one of TABS) {
+    el(one + '-panel').hidden = one !== name;
+    el(one + '-tab').classList.toggle('selected', one === name); el(one + '-tab').setAttribute('aria-pressed', String(one === name));
+  }
+  document.body.dataset.tab = name;
 }
-el('home-tab').onclick = () => tab(false);
-el('settings-tab').onclick = () => { tab(true); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
+el('home-tab').onclick = () => tab('home');
+el('progress-tab').onclick = el('home-progress-open').onclick = () => { tab('progress'); void renderBook(); void refreshProgress(); };
+el('settings-tab').onclick = () => { tab('settings'); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
 function renderCloud() {
   el('share-game-logs').hidden = !cloudSettings?.available;
   if (cloudSettings) el('share-logs').checked = cloudSettings.shareLogs;
@@ -343,7 +354,7 @@ function chooseMemory() { automaticMemory = false; updateMemory(); }
 el('ram').oninput = chooseMemory;
 el('ram-range').oninput = () => { el('ram').value = el('ram-range').value; chooseMemory(); };
 el('memory-reset').onclick = () => { automaticMemory = true; setMemoryPlan(settings.memory); };
-el('memory-adjust').onclick = () => { tab(true); el('ram').focus(); };
+el('memory-adjust').onclick = () => { tab('settings'); el('ram').focus(); };
 el('settings-form').onsubmit = event => { event.preventDefault(); action(async () => { await api.saveSettings(values()); saved = true; el('settings-status').textContent = t('saved'); }); };
 let shortcuts = [];
 let shortcutBusy = '';
@@ -379,7 +390,7 @@ function renderShortcuts() {
 async function refreshShortcuts() { shortcuts = await api.getShortcuts(); renderShortcuts(); }
 el('open-folder').onclick = () => action(() => api.openGameDirectory());
 el('troubleshoot').onclick = () => {
-  tab(true);
+  tab('settings');
   el('logs-card').open = true;
   el('logs-card').scrollIntoView({ block: 'nearest' });
 };
@@ -476,6 +487,7 @@ action(async () => {
   el('ram').value = settings.ramMb; el('ram').max = settings.maximumMemoryMb; el('ram-range').max = settings.maximumMemoryMb; el('jvm-args').value = settings.customJvmArgs;
   el('microsoft').hidden = !config.auth.microsoft; el('username-field').hidden = !config.auth.offline;
   for (const [id, url] of [['discord', config.branding.discordUrl], ['website', config.branding.websiteUrl]]) if (url && /^https?:\/\//.test(url)) { el(id).href = url; el(id).hidden = false; }
+  void refreshProgress();
   await refreshCloud();
   el('logs').textContent = await api.getLastLog();
   updateMemory(); updateButtons();
@@ -491,8 +503,8 @@ const reachable = () => [...document.querySelectorAll('button, a[href], input, t
 function moveFocus(x, y) {
   const current = document.activeElement;
   const nodes = reachable();
-  const inSettings = !el('settings-panel').hidden;
-  if (!nodes.includes(current)) { (inSettings ? nodes.find(node => el('settings-panel').contains(node)) : el('play').disabled ? nodes[0] : el('play'))?.focus(); return; }
+  const panel = document.body.dataset.tab === 'home' ? null : el(document.body.dataset.tab + '-panel');
+  if (!nodes.includes(current)) { (panel ? nodes.find(node => panel.contains(node)) ?? el(document.body.dataset.tab + '-tab') : el('play').disabled ? nodes[0] : el('play'))?.focus(); return; }
   const from = current.getBoundingClientRect();
   const gap = (start, end, otherStart, otherEnd) => Math.max(0, otherStart - end, start - otherEnd);
   let best, score = Infinity;
@@ -506,15 +518,19 @@ function moveFocus(x, y) {
     const aside = x ? gap(from.top, from.bottom, to.top, to.bottom) * 4 : gap(from.left, from.right, to.left, to.right) * .1;
     if (along + aside < score) { score = along + aside; best = node; }
   }
-  if (best) { best.focus(); best.scrollIntoView({ block: 'center' }); }
+  if (best) { best.focus({ preventScroll: Boolean(best.dataset.step) }); if (!best.dataset.step) best.scrollIntoView({ block: 'center' }); }
 }
 function press(button) {
   const node = document.activeElement;
   if (button === 0) {
     if (node.matches?.('input:not([type=checkbox], [type=range]), textarea')) void api.openKeyboard();
     else if (node === document.body) moveFocus(0, 0); else node.click();
-  } else if (button === 1 || button === 4) { tab(false); node.blur(); }
-  else if (button === 5) { el('settings-tab').click(); node.blur(); }
+  } else if (button === 1) { const sheet = document.querySelector('.quest-sheet .sheet-close'); if (sheet?.checkVisibility()) sheet.click(); else { tab('home'); node.blur(); } }
+  else {
+    const shown = TABS.filter(name => !el(name + '-tab').hidden);
+    const at = shown.indexOf(document.body.dataset.tab) + (button === 5 ? 1 : -1);
+    if (shown[at]) { el(shown[at] + '-tab').click(); node.blur(); }
+  }
 }
 function readGamepads(now) {
   requestAnimationFrame(readGamepads);
