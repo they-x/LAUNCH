@@ -139,7 +139,7 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 6px
 .quest-lines .lit { stroke: #00c8c8; stroke-dasharray: 9 9; animation: quest-flow .6s linear infinite; }
 @keyframes quest-flow { to { stroke-dashoffset: -18; } }
 .quest { --state: #ffffff; position: absolute; display: grid; place-items: center; transition: transform .12s; }
-.quest > * { grid-area: 1 / 1; }
+.quest > * { grid-area: 1 / 1; position: relative; }
 .quest.done { --state: #56ff56; }
 .quest.started { --state: #00ffff; }
 .quest.locked { --state: #8b8b93; }

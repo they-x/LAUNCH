@@ -165,7 +165,7 @@ function chapterList(list) {
       for (const group of groups.filter(one => one.page)) {
         const count = countOf(player, group), selected = book.key === integration.key && book.group === group.id;
         const row = make('button', [selected && 'selected', count === group.total && group.total && 'complete'].filter(Boolean).join(' '));
-        row.type = 'button'; row.dataset.group = group.id;
+        row.type = 'button'; row.dataset.group = group.id; row.title = say(group.title);
         if (selected) row.setAttribute('aria-current', 'true');
         row.append(icon(integration, group.icon, 20), rich('span', 'chapter-name', group.title), make('small', '', `${group.total ? Math.floor(count / group.total * 100) : 0}%`));
         row.onclick = () => openGroup(integration.key, group.id);
@@ -220,12 +220,12 @@ function chapterMap(integration, page, player) {
     node.type = 'button'; node.dataset.step = step.id;
     node.setAttribute('aria-label', `${say(step.title)}, ${t('quest_' + is)}`);
     Object.assign(node.style, { width: `${size}px`, height: `${size}px`, left: `${step.x * UNIT - size / 2}px`, top: `${step.y * UNIT - size / 2}px` });
-    node.append(outline(step.shape), icon(integration, step.icon, Math.round(size * .56)));
+    node.append(outline(step.shape), icon(integration, step.icon, Math.round(size * .66)));
     if (is === 'done') node.append(make('span', 'quest-mark', '✓'));
     const light = on => { for (const line of lines.children) line.classList.toggle('lit', on && (line.dataset.from === step.id || line.dataset.to === step.id)); };
     node.onpointerenter = node.onfocus = () => { light(true); hint(map, node, step, is); };
     node.onpointerleave = node.onblur = () => { light(false); map.querySelector('.quest-hint')?.remove(); };
-    node.onclick = () => openStep(integration, page, step.id);
+    node.onclick = () => { map.querySelector('.quest-hint')?.remove(); openStep(integration, page, step.id); };
     world.append(node);
   }
   map.append(world);
@@ -265,6 +265,7 @@ function chapterMap(integration, page, player) {
 }
 function hint(map, node, step, is) {
   map.querySelector('.quest-hint')?.remove();
+  if (book.step === step.id) return;
   const box = make('div', 'quest-hint');
   box.append(rich('strong', '', step.title));
   if (step.subtitle) box.append(rich('span', 'soft', step.subtitle));
