@@ -61,8 +61,8 @@ export function SettingsSection({ pack }: { pack: Pack }) {
                   {[...new Set([8, 11, 16, 17, 21, 25, ...(value.javaVersion ? [value.javaVersion] : [])])].sort((a, b) => a - b).map(version => <option key={version} value={version}>Java {version}</option>)}
                 </select>
               </Field>
-              <Field label="Mémoire maximale (Go)" hint="Pour MineLaunched. Dans notre launcher, chaque joueur règle sa mémoire (4 Go au départ).">
-                <input className="field" type="number" min={1} max={64} step={1} disabled={!write || !hasGame} value={memoryOf(value.javaArgs) ?? ''} onChange={event => Number(event.target.value) >= 1 && set({ javaArgs: withMemory(value.javaArgs, Number(event.target.value)) })} />
+              <Field label="Mémoire recommandée (Go)" hint="Donnée au jeu chez chaque joueur. Si son PC n’en a pas assez, notre launcher le prévient et réduit la dose. Chacun peut la changer. MineLaunched l’applique telle quelle.">
+                <input className="field" type="number" min={1} max={64} step={0.5} disabled={!write || !hasGame} value={memoryOf(value.javaArgs) ?? ''} onChange={event => Number(event.target.value) >= 1 && set({ javaArgs: withMemory(value.javaArgs, Number(event.target.value)) })} />
               </Field>
             </div>
             <Field label="Options de Java" hint="Pour les réglages avancés. Laisse tel quel si tu ne sais pas."><textarea className="field font-mono text-[13px]!" rows={2} spellCheck={false} disabled={!write || !hasGame} value={value.javaArgs} onChange={event => set({ javaArgs: event.target.value })} /></Field>

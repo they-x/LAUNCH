@@ -39,7 +39,8 @@ interface PrepareOptions {
 interface EngineLaunchOptions extends PrepareOptions {
   profile: AuthProfile;
   minMemoryMb?: number;
-  maxMemoryMb?: number;
+  /** A function receives the amount recommended by the release about to start. */
+  maxMemoryMb?: number | ((recommendedMb?: number) => number);
   customJvmArgs?: string[];
   windowWidth?: number;
   windowHeight?: number;
@@ -175,7 +176,9 @@ export class MinecraftEngine extends EventEmitter {
       profile: launch.profile,
       manifest,
       minMemoryMb: launch.minMemoryMb || 1024,
-      maxMemoryMb: launch.maxMemoryMb || manifest.java?.recommendedMemoryMb || 4096,
+      maxMemoryMb: typeof launch.maxMemoryMb === 'function'
+        ? launch.maxMemoryMb(manifest.java?.recommendedMemoryMb)
+        : launch.maxMemoryMb || manifest.java?.recommendedMemoryMb || 4096,
       customJvmArgs: [...(manifest.java?.jvmArgs || []), ...(launch.customJvmArgs || [])],
       windowWidth: launch.windowWidth,
       windowHeight: launch.windowHeight

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { redactDiagnostics } from '../src/main/player-state';
-const state = vi.hoisted(() => ({ handlers: new Map<string, (...args: any[]) => any>(), launch: vi.fn(), engine: null as any, offline: true, saved: '', presentation: '', openPath: vi.fn().mockResolvedValue('') }));
+const state = vi.hoisted(() => ({ handlers: new Map<string, (...args: any[]) => any>(), launch: vi.fn(), engine: null as any, offline: true, saved: '', presentation: '', installed: '', openPath: vi.fn().mockResolvedValue('') }));
+vi.mock('os', async () => ({ default: { ...await vi.importActual<typeof import('os')>('os'), totalmem: () => 8089 * 1024 * 1024 } }));
 vi.mock('electron', () => ({
   app: { commandLine: { getSwitchValue: () => '' }, getPath: () => '/temporary-launcher-test', getAppPath: () => '/app', whenReady: () => new Promise(() => {}), on: vi.fn() },
   BrowserWindow: vi.fn(), ipcMain: { handle: (name: string, fn: (...args: any[]) => any) => state.handlers.set(name, fn) }, shell: { openExternal: vi.fn(), openPath: state.openPath }
@@ -13,6 +14,7 @@ vi.mock('fs', () => ({ default: {
   }, renameSync: vi.fn(),
   readFileSync: (p: string) => {
     if (p.endsWith('settings.json')) return state.saved;
+    if (p.endsWith('installed.json')) return state.installed;
     if (p.endsWith('launcher-presentation.json')) return state.presentation;
     return JSON.stringify({ formatVersion: 2, launcherId: '11111111-1111-4111-8111-111111111111', name: 'Test', slug: 'test', template: 'minimal', branding: { title: 'Test', accentColor: '#123456' }, auth: { microsoft: false, offline: state.offline }, instances: [{ id: '22222222-2222-4222-8222-222222222222', slug: 'test-instance', name: 'Test instance', manifestUrl: 'https://example.com/packpanel.json', isDefault: true }] });
   }
@@ -29,7 +31,7 @@ vi.mock('@packpanel/engine', async () => {
 });
 const invoke = (name: string, value?: unknown) => state.handlers.get('launcher:' + name)!(null, value);
 beforeEach(async () => {
-  vi.resetModules(); state.handlers.clear(); state.launch.mockReset().mockResolvedValue(undefined); state.offline = true; state.saved = ''; state.presentation = ''; state.openPath.mockClear();
+  vi.resetModules(); state.handlers.clear(); state.launch.mockReset().mockResolvedValue(undefined); state.offline = true; state.saved = ''; state.presentation = ''; state.installed = ''; state.openPath.mockClear();
   await import('../src/main/index');
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -95,6 +97,24 @@ describe('Desktop launch lifecycle', () => {
     await invoke('launchInstance', {});
     expect(state.launch).toHaveBeenCalledWith(expect.objectContaining({ maxMemoryMb: 2048, customJvmArgs: ['-Drelease.test=true', '-Dlabel=two words'] }));
     await expect(invoke('saveSettings', { ramMb: 2048, customJvmArgs: '-Dbroken="quote' })).rejects.toThrow('guillemet');
+  });
+  it('follows the recommended memory until the player chooses, within what the computer can give', async () => {
+    const pack = { updatedAt: '2026-12-28', minecraftVersion: '1.21.1', loader: 'neoforge', recommendedMemoryMb: 6144 };
+    state.installed = JSON.stringify(pack);
+    // 4096 is the default that older launchers saved on every launch.
+    for (const saved of ['', JSON.stringify({ ramMb: 4096, customJvmArgs: '' })]) {
+      state.saved = saved;
+      await expect(invoke('getSettings')).resolves.toMatchObject({ ramMb: 3072, automaticMemory: true, memory: { recommendedMb: 6144, insufficient: true } });
+    }
+    await invoke('loginOffline', 'Player');
+    await invoke('launchInstance', {});
+    const amount = state.launch.mock.calls[0][0].maxMemoryMb;
+    expect([amount(2048), amount(6144), amount(undefined)]).toEqual([2048, 3072, 3072]);
+    state.engine.emit('exit');
+    await invoke('saveSettings', { ramMb: 4096, automaticMemory: false, customJvmArgs: '' });
+    await expect(invoke('getSettings')).resolves.toMatchObject({ ramMb: 4096, automaticMemory: false });
+    await invoke('launchInstance', {});
+    expect(state.launch.mock.calls[1][0].maxMemoryMb).toBe(4096);
   });
   it('opens only the game directory associated with the embedded instance', async () => {
     await invoke('openGameDirectory', 'C:/arbitrary-path');

@@ -14,6 +14,7 @@ import {
   InstanceSynchronizer
 } from '@packpanel/engine';
 import { PlayerCloud } from './player-cloud';
+import { planMemory } from './memory';
 import { packSummarySchema, redactDiagnostics, summarizePack } from './player-state';
 import { downloadLauncherUpgrade, installLauncherUpgrade, installedWindowsRoot, type LauncherUpdateState } from './launcher-updater';
 import { applyIdentity, maintainShortcuts, nameProgram, refreshIcon, setShortcut, settleAppImage, shortcuts, type DesktopIdentity } from './desktop-integration';
@@ -41,13 +42,17 @@ let preparedUpgrade: Awaited<ReturnType<typeof downloadLauncherUpgrade>>;
 let preparedNativeUpgrade: Awaited<ReturnType<typeof downloadNativeUpgrade>>;
 let updateCheck: Promise<LauncherUpdateState> | undefined;
 const settingsPath = path.join(app.getPath('userData'), 'settings.json');
-const settingsSchema = z.object({ ramMb: z.number().int().min(1024).max(65536), customJvmArgs: z.string().max(8192).default('') });
-const maximumMemoryMb = Math.min(65536, Math.max(1024, Math.floor(os.totalmem() / 1024 / 1024)));
+const settingsSchema = z.object({ ramMb: z.number().int().min(1024).max(65536), automaticMemory: z.boolean().optional(), customJvmArgs: z.string().max(8192).default('') });
+const totalMemoryMb = Math.floor(os.totalmem() / 1024 / 1024);
+const maximumMemoryMb = Math.min(65536, Math.max(1024, totalMemoryMb));
+const memoryPlan = (recommendedMb = readInstalledPack()?.recommendedMemoryMb) => planMemory(recommendedMb, totalMemoryMb);
 function readSettings() {
   try {
     const settings = settingsSchema.parse(JSON.parse(fs.readFileSync(settingsPath, 'utf8')));
-    return { ...settings, ramMb: Math.min(settings.ramMb, maximumMemoryMb) };
-  } catch { return { ramMb: Math.min(4096, maximumMemoryMb), customJvmArgs: '' }; }
+    // Older launchers saved their 4 GB default on every launch, so that amount is not a choice.
+    const automaticMemory = settings.automaticMemory ?? settings.ramMb === Math.min(4096, maximumMemoryMb);
+    return { ...settings, automaticMemory, ramMb: automaticMemory ? memoryPlan().automaticMb : Math.min(settings.ramMb, maximumMemoryMb) };
+  } catch { return { ramMb: memoryPlan().automaticMb, automaticMemory: true, customJvmArgs: '' }; }
 }
 function configuredInstance(config = loadLauncherConfig()) {
   const instance = config.instances.find(instance => instance.isDefault) || config.instances[0];
@@ -81,6 +86,10 @@ function dressWindow(title?: string) {
   catch (error) { console.warn('Could not apply the launcher icon', error); }
 }
 
+function readInstalledPack() {
+  try { return packSummarySchema.parse(JSON.parse(readPlayerFile('installed.json'))); }
+  catch { return null; /* The first preparation will record the installed version. */ }
+}
 const optionalChoicesSchema = z.record(z.boolean());
 function readOptionalChoices(): Record<string, boolean> {
   try { return optionalChoicesSchema.parse(JSON.parse(readPlayerFile('optional-files.json'))); }
@@ -145,7 +154,7 @@ engine.on('packReady', (manifest: InstanceManifestV2) => {
   const pack = summarizePack(manifest);
   try { writePlayerFile('installed.json', JSON.stringify(pack)); }
   catch (error) { recordLog(String(error)); }
-  mainWindow?.webContents.send('launcher:packReady', pack);
+  mainWindow?.webContents.send('launcher:packReady', pack, memoryPlan(pack.recommendedMemoryMb));
 });
 engine.on('progress', event => {
   if (event.step === 'launching' && gameSession) gameSession.played = true;
@@ -299,7 +308,7 @@ ipcMain.handle('launcher:getConfig', async () => {
       : item)
   };
 });
-ipcMain.handle('launcher:getSettings', async () => ({ ...readSettings(), gameDirectory: instanceDirectory(), maximumMemoryMb }));
+ipcMain.handle('launcher:getSettings', async () => ({ ...readSettings(), gameDirectory: instanceDirectory(), maximumMemoryMb, memory: memoryPlan() }));
 ipcMain.handle('launcher:saveSettings', async (_event: any, settings: unknown) => {
   const parsed = settingsSchema.parse(settings);
   if (parsed.ramMb > maximumMemoryMb) throw new Error('Allocation mémoire invalide.');
@@ -325,9 +334,7 @@ ipcMain.handle('launcher:openGameDirectory', async () => {
 
 ipcMain.handle('launcher:getPackStatus', async () => {
   const instance = configuredInstance();
-  let installed = null;
-  try { installed = packSummarySchema.parse(JSON.parse(readPlayerFile('installed.json'))); }
-  catch { /* The first preparation will record the installed version. */ }
+  const installed = readInstalledPack();
   const latest = await InstanceSynchronizer.fetchManifest(instance.manifestUrl, AbortSignal.timeout(8000))
     .catch(() => null);
   let optionalFiles: Array<{ path: string; enabled: boolean }> = [];
@@ -335,7 +342,8 @@ ipcMain.handle('launcher:getPackStatus', async () => {
     try { optionalFiles = new InstanceSynchronizer(instanceDirectory()).listOptionalFiles(latest, readOptionalChoices()); }
     catch { /* An invalid path will be reported during preparation. */ }
   }
-  return { installed, latest: latest ? summarizePack(latest) : null, optionalFiles };
+  const memory = memoryPlan(latest ? latest.java?.recommendedMemoryMb : installed?.recommendedMemoryMb);
+  return { installed, latest: latest ? summarizePack(latest) : null, optionalFiles, memory };
 });
 ipcMain.handle('launcher:setOptionalFile', async (_event, value: unknown) => {
   if (launchInProgress) throw new Error('Une instance est déjà en cours de lancement ou d’exécution.');
@@ -441,6 +449,7 @@ ipcMain.handle('launcher:launchInstance', async (_event: any, options: {
     fs.mkdirSync(instanceGameDir, { recursive: true });
   }
 
+  const settings = readSettings();
   beginPreparation();
   const session: NonNullable<typeof gameSession> = {
     id: randomUUID(), player: currentProfile.name, token: currentProfile.accessToken
@@ -452,8 +461,9 @@ ipcMain.handle('launcher:launchInstance', async (_event: any, options: {
     profile: currentProfile,
     customJavaPath: options.customJavaPath,
     optionalFiles: readOptionalChoices(),
-    maxMemoryMb: options.ramMb || readSettings().ramMb,
-    customJvmArgs: parseJvmArguments(readSettings().customJvmArgs),
+    // The release about to start may recommend another amount than the one shown.
+    maxMemoryMb: options.ramMb || (settings.automaticMemory ? recommendedMb => planMemory(recommendedMb, totalMemoryMb).automaticMb : settings.ramMb),
+    customJvmArgs: parseJvmArguments(settings.customJvmArgs),
     beforeLaunch: async () => {
       session.saveOptions = await playerCloud().prepareOptions(instanceGameDir).catch(() => {
         reportCloudIssue();

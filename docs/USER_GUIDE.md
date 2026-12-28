@@ -33,7 +33,7 @@ Automatic publishing is optional in **Réglages**. It normally runs about 20 sec
 
 ## Share a launcher
 
-Enable **Launcher**, customize the name, color, images and links, then build and share an installer per target platform. Test the player page in both languages and launch twice, once after an update. Players can change the default 4 GB memory setting in the launcher. Pack memory settings apply to MineLaunched.
+Enable **Launcher**, customize the name, color, images and links, then build and share an installer per target platform. Test the player page in both languages and launch twice, once after an update. Set **Mémoire recommandée** in **Réglages** to choose how much memory the game gets, 4 GB if left empty. It ships with the next release. When a computer has too little memory, the launcher warns the player and lowers the amount, keeping room for the system. Players can set their own amount in the launcher. MineLaunched applies the recommended amount as is.
 
 Installers take the pack's icon, colors and images. Prepare a new installer after changing them. Launchers that are already installed pick up the new icon on their next start.
 

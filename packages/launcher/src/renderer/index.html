@@ -67,6 +67,10 @@
             </div>
           </section>
         </div>
+        <section class="notice" id="home-memory" hidden>
+          <span><strong data-i18n="memoryAlert">Mémoire</strong><span id="home-memory-text" role="status"></span></span>
+          <button id="memory-adjust" class="secondary" type="button" data-i18n="memoryAdjust">Régler la mémoire</button>
+        </section>
         <section class="notice" id="program-update" aria-labelledby="program-update-heading" hidden>
           <span><strong id="program-update-heading" data-i18n="programUpdateTitle">Mise à jour du launcher</strong><span id="program-update-status" role="status"></span></span>
           <button id="program-update-apply" class="secondary" type="button" data-i18n="programUpdateApply" hidden>Redémarrer</button>
@@ -90,6 +94,8 @@
             <div class="setting-title"><div><h2 data-i18n="memoryTitle">Mémoire du jeu</h2><p data-i18n="memoryDescription">Donnez à votre monde la place dont il a besoin.</p></div><span class="memory-value" id="memory-value">4 <small>Go</small></span></div>
             <div class="memory-controls"><input id="ram-range" type="range" min="1024" max="65536" step="256" value="4096" data-i18n-title="memoryTitle"><div class="memory-input"><input id="ram" type="number" min="1024" max="65536" step="1" value="4096" required><label for="ram" data-i18n="megabytes">Mo</label></div></div>
             <p class="hint" id="memory-hint"></p>
+            <p class="memory-warning" id="memory-warning" role="status" hidden></p>
+            <button id="memory-reset" class="text-action" type="button" data-i18n="memoryReset" hidden>Laisser le launcher choisir</button>
           </div>
           <div class="setting-card"><label for="jvm-args" class="setting-label" data-i18n="argumentsTitle">Arguments JVM supplémentaires</label><p class="hint" data-i18n="argumentsDescription">Ils s’ajoutent aux réglages de l’instance. La mémoire se règle ci-dessus.</p><textarea id="jvm-args" rows="2" maxlength="8192" placeholder="-Dfile.encoding=UTF-8" spellcheck="false"></textarea></div>
           <div class="settings-actions"><span id="settings-status" role="status"></span><button id="save-settings" type="submit"><svg><use href="#i-check"/></svg><span data-i18n="save">Enregistrer</span></button></div>

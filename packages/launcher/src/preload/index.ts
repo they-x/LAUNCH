@@ -1,8 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { AuthProfile, EngineProgressEvent, LauncherConfigV2 } from '@packpanel/protocol';
+import type { MemoryPlan } from '../main/memory';
 import type { PackStatus, PackSummary } from '../main/player-state';
 import type { Shortcut } from '../main/desktop-integration';
 import type { LauncherUpdateState } from '../main/launcher-updater';
+
+interface PlayerSettings { ramMb: number; automaticMemory?: boolean; customJvmArgs: string }
 
 export interface PackPanelApi {
   platform: string;
@@ -13,8 +16,8 @@ export interface PackPanelApi {
   getWindowState: () => Promise<{ maximized: boolean }>;
   windowControl: (action: 'minimize' | 'maximize' | 'close') => Promise<void>;
   onWindowState: (callback: (state: { maximized: boolean }) => void) => () => void;
-  getSettings: () => Promise<{ ramMb: number; customJvmArgs: string; gameDirectory: string; maximumMemoryMb: number }>;
-  saveSettings: (settings: { ramMb: number; customJvmArgs: string }) => Promise<{ ramMb: number; customJvmArgs: string }>;
+  getSettings: () => Promise<PlayerSettings & { gameDirectory: string; maximumMemoryMb: number; memory: MemoryPlan }>;
+  saveSettings: (settings: PlayerSettings) => Promise<PlayerSettings>;
   openGameDirectory: () => Promise<void>;
   getConfig: () => Promise<LauncherConfigV2>;
   getPackStatus: () => Promise<PackStatus>;
@@ -41,7 +44,7 @@ export interface PackPanelApi {
   applyProgramUpdate: () => Promise<void>;
   onProgramUpdate: (callback: (value: LauncherUpdateState) => void) => () => void;
   onProgress: (callback: (event: EngineProgressEvent) => void) => () => void;
-  onPackReady: (callback: (pack: PackSummary) => void) => () => void;
+  onPackReady: (callback: (pack: PackSummary, memory: MemoryPlan) => void) => () => void;
   onLog: (callback: (logLine: string) => void) => () => void;
   onCrash: (callback: (crashData: { exitCode: number; crashReport?: string }) => void) => () => void;
 }
@@ -92,7 +95,7 @@ const api: PackPanelApi = {
     return () => ipcRenderer.removeListener('launcher:progress', subscription);
   },
   onPackReady: callback => {
-    const subscription = (_event: unknown, value: PackSummary) => callback(value);
+    const subscription = (_event: unknown, value: PackSummary, memory: MemoryPlan) => callback(value, memory);
     ipcRenderer.on('launcher:packReady', subscription);
     return () => ipcRenderer.removeListener('launcher:packReady', subscription);
   },

@@ -1,5 +1,6 @@
 import { InstanceManifestV2 } from '@packpanel/protocol';
 import { z } from 'zod';
+import type { MemoryPlan } from './memory';
 
 export const packSummarySchema = z.object({
   releaseId: z.string().optional(),
@@ -7,7 +8,8 @@ export const packSummarySchema = z.object({
   minecraftVersion: z.string(),
   loader: z.string(),
   notes: z.string().optional(),
-  serverAddress: z.string().optional()
+  serverAddress: z.string().optional(),
+  recommendedMemoryMb: z.number().optional()
 });
 
 export type PackSummary = z.infer<typeof packSummarySchema>;
@@ -15,6 +17,7 @@ export interface PackStatus {
   installed: PackSummary | null;
   latest: PackSummary | null;
   optionalFiles: Array<{ path: string; enabled: boolean }>;
+  memory: MemoryPlan;
 }
 
 export function summarizePack(manifest: InstanceManifestV2): PackSummary {
@@ -25,7 +28,8 @@ export function summarizePack(manifest: InstanceManifestV2): PackSummary {
     minecraftVersion: manifest.minecraftVersion,
     loader: manifest.loader.type,
     notes: manifest.releaseNotes,
-    serverAddress: server && (server.port ? `${server.address}:${server.port}` : server.address)
+    serverAddress: server && (server.port ? `${server.address}:${server.port}` : server.address),
+    recommendedMemoryMb: manifest.java?.recommendedMemoryMb
   };
 }
 

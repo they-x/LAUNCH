@@ -8,7 +8,11 @@ const translations = {
     nickname: 'Ton pseudo', nicknamePlaceholder: 'Pseudo Minecraft',
     microsoft: 'Connexion Microsoft', stop: 'Arrêter', 
     settingsDescription: 'Ils restent sur cet ordinateur.', memoryTitle: 'Mémoire du jeu', memoryDescription: 'Ajoutes-en si le jeu saccade ou se ferme tout seul.',
-    megabytes: 'Mo', gigabytes: 'Go', memoryHint: '4096 Mo = 4 Go. Ton ordinateur dispose de {total} Go de mémoire.', argumentsTitle: 'Arguments JVM supplémentaires',
+    megabytes: 'Mo', gigabytes: 'Go', memoryHint: 'Ton ordinateur dispose de {total} Go de mémoire.', memoryRecommended: 'Ce pack recommande {recommended} Go.',
+    memoryReset: 'Laisser le launcher choisir', memoryAdjust: 'Régler la mémoire', memoryAlert: 'Mémoire',
+    memoryShort: 'Ce pack recommande {recommended} Go pour le jeu, trop pour ton ordinateur, qui en a {total}. Le jeu utilisera {memory} Go. Ferme tes autres applications avant de jouer.',
+    memoryTooHigh: 'Le jeu est réglé sur {memory} Go, trop pour ton ordinateur, qui en a {total}. Il risque de ralentir ou de se fermer. Reste à {safe} Go ou moins.',
+    memoryLow: 'Le jeu est réglé sur {memory} Go, moins que les {automatic} Go conseillés sur ton ordinateur. Il risque de ralentir ou de se fermer.', argumentsTitle: 'Arguments JVM supplémentaires',
     argumentsDescription: 'Ils s’ajoutent aux réglages de l’instance. La mémoire se règle ci-dessus.', save: 'Enregistrer', saved: 'Réglages enregistrés.',
     filesTitle: 'Les fichiers de ton jeu', filesDescription: 'Mods, captures d’écran et mondes : tout est ici.', logs: 'Journal du jeu', 
     packTitle: 'Ton pack', checkPack: 'Chercher une mise à jour', installPack: 'Préparer le pack', updatePack: 'Mettre à jour',
@@ -47,7 +51,11 @@ const translations = {
     nickname: 'Your nickname', nicknamePlaceholder: 'Minecraft nickname',
     microsoft: 'Sign in with Microsoft', stop: 'Stop game', 
     settingsDescription: 'They stay on this computer.', memoryTitle: 'Game memory', memoryDescription: 'Add some if the game stutters or closes on its own.',
-    megabytes: 'MB', gigabytes: 'GB', memoryHint: '4096 MB = 4 GB. Your computer has {total} GB of memory.', argumentsTitle: 'Additional JVM arguments',
+    megabytes: 'MB', gigabytes: 'GB', memoryHint: 'Your computer has {total} GB of memory.', memoryRecommended: 'This pack recommends {recommended} GB.',
+    memoryReset: 'Let the launcher choose', memoryAdjust: 'Adjust memory', memoryAlert: 'Memory',
+    memoryShort: 'This pack recommends {recommended} GB for the game, too much for your computer, which has {total}. The game will use {memory} GB. Close your other apps before playing.',
+    memoryTooHigh: 'The game is set to {memory} GB, too much for your computer, which has {total}. It may slow down or close. Stay at {safe} GB or less.',
+    memoryLow: 'The game is set to {memory} GB, less than the {automatic} GB advised on your computer. It may slow down or close.', argumentsTitle: 'Additional JVM arguments',
     argumentsDescription: 'These are added to the instance settings. Adjust memory above.', save: 'Save settings', saved: 'Settings saved.',
     filesTitle: 'Your game files', filesDescription: 'Mods, screenshots and saves: everything is here.', logs: 'Game log', 
     packTitle: 'Your pack', checkPack: 'Check for updates', installPack: 'Prepare pack', updatePack: 'Update pack',
@@ -87,6 +95,7 @@ let busy = false;
 let stopping = false;
 let config;
 let settings;
+let automaticMemory = true;
 let microsoftProfile = false;
 let maximized = false;
 let progressEvent;
@@ -194,6 +203,7 @@ async function refreshPack(autoUpdate = false) {
     packStatus = result;
     optionalFiles = result.optionalFiles;
     renderOptionalFiles();
+    setMemoryPlan(result.memory);
   } catch {
     packStatus.latest = null;
   } finally {
@@ -205,13 +215,28 @@ async function refreshPack(autoUpdate = false) {
     await action(preparePack);
   }
 }
+function setMemoryPlan(plan) {
+  settings.memory = plan;
+  if (automaticMemory) el('ram').value = plan.automaticMb;
+  updateMemory();
+}
 function updateMemory() {
   const memory = Number(el('ram').value);
-  const gigabytes = new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(memory / 1024);
-  el('memory-value').textContent = gigabytes + ' ';
+  const gigabytes = megabytes => new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(megabytes / 1024);
+  el('memory-value').textContent = gigabytes(memory) + ' ';
   const unit = document.createElement('small'); unit.textContent = t('gigabytes'); el('memory-value').append(unit);
   el('ram-range').value = memory;
-  if (settings) el('memory-hint').textContent = t('memoryHint', { total: Math.floor(settings.maximumMemoryMb / 1024) });
+  if (!settings) return;
+  const { recommendedMb, safeMb, automaticMb, insufficient } = settings.memory;
+  const amounts = {
+    total: Math.round(settings.maximumMemoryMb / 1024), memory: gigabytes(memory), safe: gigabytes(safeMb),
+    recommended: recommendedMb && gigabytes(recommendedMb), automatic: gigabytes(automaticMb)
+  };
+  el('memory-hint').textContent = [t('memoryHint', amounts), recommendedMb && t('memoryRecommended', amounts)].filter(Boolean).join(' ');
+  const warning = memory > safeMb ? 'memoryTooHigh' : memory < automaticMb ? 'memoryLow' : insufficient ? 'memoryShort' : '';
+  for (const id of ['memory-warning', 'home-memory-text']) el(id).textContent = warning && t(warning, amounts);
+  el('memory-warning').hidden = el('home-memory').hidden = !warning;
+  el('memory-reset').hidden = automaticMemory;
 }
 function setLanguage(value) {
   language = value; localStorage.setItem('packpanel_language', value); document.documentElement.lang = value;
@@ -233,7 +258,7 @@ function windowState(state) {
   el('maximize-icon').classList.toggle('maximized', maximized);
 }
 api.onWindowState(windowState); api.getWindowState().then(windowState).catch(error => log(error.message));
-const values = () => ({ ramMb: Number(el('ram').value), customJvmArgs: el('jvm-args').value.trim() });
+const values = () => ({ ramMb: Number(el('ram').value), automaticMemory, customJvmArgs: el('jvm-args').value.trim() });
 function setAccent(color) {
   document.documentElement.style.setProperty('--accent', color);
   // Black or white text, whichever reads better on this colour.
@@ -314,8 +339,11 @@ el('backup-copy').onclick = () => action(async () => {
   renderCloud();
 });
 api.onCloudIssue(() => { backupWarning = true; renderCloud(); });
-el('ram').oninput = updateMemory;
-el('ram-range').oninput = () => { el('ram').value = el('ram-range').value; updateMemory(); };
+function chooseMemory() { automaticMemory = false; updateMemory(); }
+el('ram').oninput = chooseMemory;
+el('ram-range').oninput = () => { el('ram').value = el('ram-range').value; chooseMemory(); };
+el('memory-reset').onclick = () => { automaticMemory = true; setMemoryPlan(settings.memory); };
+el('memory-adjust').onclick = () => { tab(true); el('ram').focus(); };
 el('settings-form').onsubmit = event => { event.preventDefault(); action(async () => { await api.saveSettings(values()); saved = true; el('settings-status').textContent = t('saved'); }); };
 let shortcuts = [];
 let shortcutBusy = '';
@@ -420,7 +448,7 @@ api.onProgress(event => {
   if (event.step === 'stopped') endWork();
   else updateButtons();
 });
-api.onPackReady(pack => { packStatus = { installed: pack, latest: pack }; renderPack(); });
+api.onPackReady((pack, memory) => { packStatus = { installed: pack, latest: pack }; renderPack(); setMemoryPlan(memory); });
 api.onLog(log);
 api.onCrash(crash => { endWork(); status('crash', { code: crash.exitCode }, true); });
 document.body.dataset.platform = api.platform;
@@ -428,6 +456,7 @@ document.body.dataset.gameMode = String(api.gameMode);
 setLanguage(language);
 action(async () => {
   config = await api.getConfig(); settings = await api.getSettings();
+  automaticMemory = settings.automaticMemory;
   document.title = config.branding.title; el('title').textContent = config.branding.title; el('window-title').textContent = config.branding.title;
   const instance = config.instances.find(instance => instance.isDefault) || config.instances[0];
   if (!instance) throw new Error(t('missingInstance'));

@@ -33,5 +33,7 @@ describe('mémoire dans les options de Java', () => {
     expect(withMemory('-Xms2G -Xmx4G -XX:+UseG1GC', 8)).toBe('-Xms2G -Xmx8G -XX:+UseG1GC');
     expect(withMemory('-Xms4G -Xmx8G', 2)).toBe('-Xms2G -Xmx2G');
     expect(withMemory('-Dx=1', 6)).toBe('-Xmx6G -Dx=1');
+    expect(withMemory('-Xms8G -Xmx8G', 3.5)).toBe('-Xms3584M -Xmx3584M');
+    expect(memoryOf('-Xmx3584M')).toBe(3.5);
   });
 });
