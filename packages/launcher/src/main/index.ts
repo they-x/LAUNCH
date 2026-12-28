@@ -376,6 +376,7 @@ ipcMain.handle('launcher:prepareInstance', async () => {
   }
 });
 ipcMain.handle('launcher:getIntegrations', () => integrations().load());
+ipcMain.handle('launcher:getIntegrationPage', (_event, key: unknown, part: unknown) => integrations().page(key, part));
 ipcMain.handle('launcher:getCloudSettings', () => playerCloud().settings());
 ipcMain.handle('launcher:configureBackup', async (_event, value: unknown) => {
   if (launchInProgress || configuringBackup) throw new Error('Fermez Minecraft avant de modifier la sauvegarde.');

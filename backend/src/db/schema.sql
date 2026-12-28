@@ -444,5 +444,12 @@ CREATE TABLE IF NOT EXISTS integration_players (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (integration_id, player)
 );
+CREATE TABLE IF NOT EXISTS integration_parts (
+    integration_id UUID NOT NULL REFERENCES integrations(id) ON DELETE CASCADE,
+    hash CHAR(64) NOT NULL,
+    type VARCHAR(32) NOT NULL,
+    content BYTEA NOT NULL,
+    PRIMARY KEY (integration_id, hash)
+);
 CREATE INDEX IF NOT EXISTS idx_integration_players_readers ON integration_players USING GIN (readers);
 CREATE INDEX IF NOT EXISTS idx_integration_players_updated ON integration_players(updated_at);
