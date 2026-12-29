@@ -260,6 +260,7 @@ function setLanguage(value) {
   el('language-fr').setAttribute('aria-pressed', String(value === 'fr')); el('language-en').setAttribute('aria-pressed', String(value === 'en'));
   el('window-maximize').title = t(maximized ? 'restore' : 'maximize'); el('window-maximize').setAttribute('aria-label', el('window-maximize').title);
   if (saved) el('settings-status').textContent = t('saved');
+  renderPackSettings();
   el('log-copy-status').textContent = logCopyStatus ? t(logCopyStatus) : '';
   if (progressEvent && busy) renderProgress(progressEvent); else status(statusKey, statusVariables, statusError);
   updateMemory(); updateButtons(); renderShortcuts(); renderProgressPage();
