@@ -42,6 +42,15 @@ export async function runtimeForInstaller() {
   throw new Error('La version Windows préparée ne correspond pas au worker.');
 }
 
+/** Revision offered to installed launchers. A deployment activates it last, once everything answers. */
+export async function activeRevision() {
+  const revision = process.env.PACKPANEL_BUILD_REVISION;
+  if (!revision || !fs.existsSync(feedFile)) return;
+  const publicKey = launcherUpdatePublicKey(await fs.promises.readFile(keyFile, 'utf8'));
+  const release = verifyLauncherRuntime(JSON.parse(await fs.promises.readFile(feedFile, 'utf8')), publicKey, 0);
+  return release.revision === revision ? revision : undefined;
+}
+
 export async function renewWindowsRuntimeFeed() {
   const revision = process.env.PACKPANEL_BUILD_REVISION;
   if (!revision || !fs.existsSync(feedFile)) return;

@@ -8,7 +8,8 @@ import { publishPack } from './packs/publish';
 import { requireWorkspaces } from './packs/workspace';
 import { mayPublishEndpoint, recordAuditLog } from './auth/middleware';
 import { buildLauncherArtifact } from './build/launcher-builder';
-import { renewWindowsRuntimeFeed } from './build/runtime-release';
+import { refreshOutdatedBuilds, replaceOlderBuilds } from './build/launcher-refresh';
+import { activeRevision, renewWindowsRuntimeFeed } from './build/runtime-release';
 import { query } from './db';
 import { OBJECTS_DIR, UPLOADS_DIR, ENDPOINTS_DIR, reloadPublicConfiguration } from './config';
 
@@ -26,7 +27,8 @@ async function runJob(job: JobRecord): Promise<unknown> {
   switch (job.type) {
     case 'build_launcher':
       reloadPublicConfiguration();
-      return void await buildLauncherArtifact(job.payload.buildId, job.payload.instanceId);
+      if (await buildLauncherArtifact(job.payload.buildId, job.payload.instanceId)) await replaceOlderBuilds(job.payload.buildId);
+      return;
     case 'import_archive':
       try {
         return await importArchive(job.payload, (done, total) => JobQueue.progress(job.id, done, total));
@@ -93,6 +95,7 @@ async function runSchedule() {
   let lastCleanup = Date.now();
   let lastRenewal = 0;
   let lastReload = 0;
+  let lastRefresh = 0;
   while (isRunning) {
     try {
       const now = Date.now();
@@ -104,6 +107,12 @@ async function runSchedule() {
       if (now - lastRenewal > 24 * 3600_000) {
         lastRenewal = now;
         await renewWindowsRuntimeFeed().catch(error => console.error('[Worker] Launcher update metadata renewal failed:', error.message));
+      }
+      if (now - lastRefresh > 60_000) {
+        lastRefresh = now;
+        const revision = await activeRevision();
+        const started = revision ? await refreshOutdatedBuilds(revision) : 0;
+        if (started) console.log(`[Worker] ${started} installers to replace with launcher ${revision!.slice(0, 7)}`);
       }
       if (now - lastCleanup > 6 * 3600_000) { lastCleanup = now; await JobQueue.enqueue('gc_orphan_objects', {}); }
       await publishPending();

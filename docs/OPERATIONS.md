@@ -21,6 +21,8 @@ sudo bash scripts/deploy.sh
 
 The script builds images, prepares launcher updates, backs up an existing running API, stops writers, migrates PostgreSQL, restarts services and runs smoke tests. Keep `.packpanel-signing/launcher.pem` across deployments. A new key would break trust with existing launchers.
 
+When the launcher sources changed, the worker then replaces the installers of every pack, one after the other. It starts within a minute of the deployment being verified. An installer that fails to build leaves the old one in place and is tried three times, ten minutes apart. The progress is under **Launcher** in each pack and in the worker logs.
+
 ## Upgrading from PackPanel 2
 
 Take a full backup before upgrading. The migration combines published files and drafts into each workspace. Published versions and player addresses remain available. The old application cannot read the migrated schema. To reverse a migration, restore the matching database, files and code together.

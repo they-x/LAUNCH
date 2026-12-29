@@ -3,6 +3,7 @@ import { JobRecord, JobType } from './types';
 
 interface EnqueueOptions {
   maxAttempts?: number;
+  priority?: number;
   endpointId?: string | null;
   userId?: string | null;
   execute?: typeof query;
@@ -12,10 +13,10 @@ const announce = (id: string) => query(`SELECT pg_notify('packpanel', $1)`, [JSO
 
 export class JobQueue {
   static async enqueue(type: JobType, payload: unknown, options: EnqueueOptions = {}): Promise<string> {
-    const { maxAttempts = 1, endpointId = null, userId = null, execute = query } = options;
+    const { maxAttempts = 1, priority = 0, endpointId = null, userId = null, execute = query } = options;
     const { rows } = await execute(
-      `INSERT INTO jobs (job_type, payload, max_attempts, endpoint_id, user_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-      [type, JSON.stringify(payload), maxAttempts, endpointId, userId]);
+      `INSERT INTO jobs (job_type, payload, max_attempts, endpoint_id, user_id, priority) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [type, JSON.stringify(payload), maxAttempts, endpointId, userId, priority]);
     return rows[0].id;
   }
 

@@ -403,6 +403,9 @@ CREATE INDEX IF NOT EXISTS idx_jobs_endpoint ON jobs(endpoint_id, created_at DES
 DELETE FROM jobs WHERE job_type IN ('scan_incoming_folder', 'gc_orphan_objects');
 
 ALTER TABLE launcher_builds ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;
+-- Launcher sources an installer was made from, and whether it was made to replace an older one.
+ALTER TABLE launcher_builds ADD COLUMN IF NOT EXISTS revision CHAR(40);
+ALTER TABLE launcher_builds ADD COLUMN IF NOT EXISTS automatic BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- Accounts of the They X. suite: identity lives in CONNECT., rights on packs live here.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS connect_id TEXT;

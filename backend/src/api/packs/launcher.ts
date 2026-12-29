@@ -64,7 +64,7 @@ export async function launcherRoutes(server: FastifyInstance) {
       } : null,
       builds: await Promise.all(builds.map(async build => ({
         id: build.id, platform: build.target_os, format: build.artifact_format, version: build.version, status: build.status, stage: build.stage,
-        error: build.error_message, size: Number(build.artifact_size), sha256: build.artifact_sha256, shared: Boolean(build.shared_at),
+        error: build.error_message, size: Number(build.artifact_size), sha256: build.artifact_sha256, shared: Boolean(build.shared_at), automatic: build.automatic,
         available: Boolean(await launcherArchivePath(build.artifact_path)), createdAt: build.created_at, author: build.username ?? null
       })))
     };

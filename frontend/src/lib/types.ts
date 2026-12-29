@@ -49,7 +49,7 @@ export interface Task {
 export type Platform = 'windows' | 'linux' | 'macos' | 'macos-arm64';
 export interface Build {
   id: string; platform: Platform | 'all'; format: string; version: string; status: 'pending' | 'queued' | 'building' | 'running' | 'completed' | 'failed'; stage: string | null;
-  error: string | null; size: number; sha256: string | null; shared: boolean; available: boolean; createdAt: string; author: string | null;
+  error: string | null; size: number; sha256: string | null; shared: boolean; automatic: boolean; available: boolean; createdAt: string; author: string | null;
 }
 export interface LauncherState {
   hasGame: boolean; enabled: boolean; published: boolean; playUrl: string | null; playerBackup: boolean;

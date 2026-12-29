@@ -117,7 +117,7 @@ function Installers({ pack, state, call }: { pack: Pack; state: LauncherState; c
               <li key={build.id} className="flex items-center gap-3 py-2.5">
                 {working && <Spinner />}
                 <span className="min-w-0 flex-1 text-[14px]">
-                  <span className="flex flex-wrap items-center gap-2"><b>{PLATFORMS[build.platform]}</b>{build.shared && <Badge accent>Partagé</Badge>}</span>
+                  <span className="flex flex-wrap items-center gap-2"><b>{PLATFORMS[build.platform]}</b>{build.shared && <Badge accent>Partagé</Badge>}{build.automatic && working && <Badge>Remplacement automatique</Badge>}</span>
                   <span className={cx('block text-[13px]', build.status === 'failed' ? 'text-danger-strong' : 'text-muted')} title={fullDate(build.createdAt)}>
                     {build.status === 'failed' ? build.error ?? 'La préparation a échoué.' : working ? STAGES[build.stage ?? ''] ?? 'En attente…' : build.available ? `Version ${build.version} · ${bytes(build.size)} · ${ago(build.createdAt)}` : 'Fichier effacé'}
                   </span>
