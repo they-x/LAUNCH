@@ -1,5 +1,5 @@
 /* Game settings described by the pack, changed before playing: see docs/PACK-SETTINGS.md. */
-let packSettings = { state: 'absent', damaged: [], sections: [], running: false, installed: false };
+let packSettings = { state: 'loading', damaged: [], sections: [], running: false, installed: false };
 let settingNote = {};
 const isSwitch = one => one.type === 'choice' && one.choices.length === 2 && ['true', 'false'].every(value => one.choices.some(choice => choice.value === value));
 const everySetting = () => packSettings.sections.flatMap(section => section.settings);
@@ -189,7 +189,6 @@ function settingRow(one) {
 function renderPackSettings() {
   const root = el('pack-settings'), held = document.activeElement?.closest?.('[data-setting]')?.dataset.setting;
   root.replaceChildren();
-  // A pack that describes nothing leaves the launcher as it was.
   if (packSettings.state === 'ready') {
     const note = packSettings.running ? t('packSettingsRunning') : packSettings.damaged.length ? t('packSettingsDamaged', { files: packSettings.damaged.join(', ') }) : '';
     if (note) {
@@ -208,6 +207,10 @@ function renderPackSettings() {
       root.append(card);
     }
     if (held) root.querySelector(`[data-setting="${CSS.escape(held)}"] :is(.selected, input, select, .key-cap)`)?.focus();
+  } else if (packSettings.state === 'first-launch') {
+    const card = make('section', 'setting-card');
+    card.append(make('h2', 'setting-label', t('packSettingsFirst')), make('p', 'hint', t(packSettings.installed ? 'packSettingsFirstLaunch' : 'packSettingsMissing')));
+    root.append(card);
   }
   // Asked once, until the player or the game has chosen.
   const open = !packSettings.running && everySetting().find(one => one.advised && one.value === one.default && !one.choices.some(choice => choice.value === one.value));

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { GAME_OPTIONS, GAME_SETTINGS, STARTING_OPTIONS, understood } from './game-settings';
 import { PACK_SETTINGS_FILE, PackSettingsSchema, type PackSetting, type PackSettings } from '@packpanel/protocol/pack-settings';
 
 const MAX_FILE = 512 * 1024;
@@ -10,8 +11,8 @@ const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', web
 export interface Machine { memoryMb: number; threads: number; card: string }
 export type SettingView = PackSetting & { value: string; changed: boolean; advised?: string; images?: Record<string, string> };
 export interface PackSettingsView {
-  /** `absent` when this pack has no such settings, or has not been installed yet. */
-  state: 'absent' | 'ready';
+  /** `first-launch` until the game has written its settings, when the pack brings none. */
+  state: 'first-launch' | 'ready';
   /** Files that cannot be read any more, usually after the computer lost power. */
   damaged: string[];
   sections: Array<{ id: string; title: PackSettings['sections'][number]['title']; settings: SettingView[] }>;
@@ -21,9 +22,23 @@ export interface PackSettingsView {
 export class PackSettingsStore {
   constructor(private readonly directory: string) {}
 
+  /** What the pack describes, otherwise the settings of Minecraft itself. */
   private described(): PackSettings | null {
     try { return PackSettingsSchema.parse(JSON.parse(this.text(PACK_SETTINGS_FILE) ?? '')); }
-    catch { return null; }
+    catch { return this.game(); }
+  }
+
+  /** Only what the game or the pack has already written: a file made up here would hide the settings the pack starts with. */
+  private game(): PackSettings | null {
+    const from = STARTING_OPTIONS.find(name => { try { return this.text(name) !== undefined; } catch { return false; } });
+    const start = from ? { [GAME_OPTIONS]: { from } } : undefined;
+    let text: string;
+    try { text = this.current(GAME_OPTIONS, start); }
+    catch { return { ...GAME_SETTINGS, start }; }
+    const sections = GAME_SETTINGS.sections
+      .map(section => ({ ...section, settings: section.settings.filter(one => understood(one, valueOf(text, GAME_OPTIONS, one.read.key))) }))
+      .filter(section => section.settings.length);
+    return sections.length ? { ...GAME_SETTINGS, start, sections } : null;
   }
 
   /** A path from the pack never leaves its folder, not even through a link. */
@@ -66,7 +81,7 @@ export class PackSettingsStore {
 
   view(machine: Machine): PackSettingsView {
     const described = this.described();
-    if (!described) return { state: 'absent', damaged: [], sections: [] };
+    if (!described) return { state: 'first-launch', damaged: [], sections: [] };
     const files = new Map<string, string>(), damaged = new Set<string>();
     const read = (name: string) => {
       if (!files.has(name)) {

@@ -1,6 +1,8 @@
 # Pack settings in the launcher
 
-A pack can let players change a few game settings before playing: graphics, view distance, volume, language, keys. The pack describes them in one file, the launcher draws them in **Settings** and writes the game's own files. Without that file, nothing changes.
+Every pack gets Minecraft's own settings in the launcher: quality, view distance, frame rate, full screen, volume, language, interface size and main keys. There is nothing to prepare. They appear once the game has written `options.txt`, or right after the installation when the pack brings `config/defaultoptions/options.txt`, `configureddefaults/options.txt` or `config/yosbr/options.txt`. A setting this version of the game writes differently is left out.
+
+A pack can replace them with its own choice. It can let players change a few game settings before playing: graphics, view distance, volume, language, keys. The pack describes them in one file, the launcher draws them in **Settings** and writes the game's own files. When that file is missing or not valid, players keep the settings above.
 
 ## The file
 

@@ -21,6 +21,7 @@ const file = (name: string) => path.join(directory, name);
 const put = (name: string, text: string) => { fs.mkdirSync(path.dirname(file(name)), { recursive: true }); fs.writeFileSync(file(name), text); };
 const get = (name: string) => fs.readFileSync(file(name), 'utf8');
 const value = (id: string) => new PackSettingsStore(directory).view(machine).sections[0].settings.find(one => one.id === id)!;
+const shown = () => new PackSettingsStore(directory).view(machine).sections.flatMap(section => section.settings.map(one => one.id));
 beforeEach(() => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-settings-'));
   put('launcher-settings.json', JSON.stringify(described));
@@ -86,18 +87,57 @@ describe('Pack settings', () => {
     expect(value('volume').value).toBe('0.8');
   });
 
-  it('shows nothing without a valid description, and never leaves the pack folder', () => {
+  it('falls back on the game without a valid description, and never leaves the pack folder', () => {
     for (const bad of ['', '{', JSON.stringify({ ...described, protocol: 2 }), JSON.stringify(described).replaceAll('options.txt', '../options.txt'), JSON.stringify(described).replaceAll('config/pack.properties', 'C:/x.properties')]) {
       put('launcher-settings.json', bad);
-      expect(new PackSettingsStore(directory).view(machine)).toEqual({ state: 'absent', damaged: [], sections: [] });
+      expect(shown()).toEqual(['fps', 'volume']);
     }
-    fs.rmSync(file('launcher-settings.json'));
-    expect(new PackSettingsStore(directory).view(machine).state).toBe('absent');
   });
 
   it('gives pictures only when they are there', () => {
     expect(value('quality').images).toBeUndefined();
     put('pictures/high.png', 'x');
     expect(value('quality').images).toEqual({ high: 'data:image/png;base64,eA==' });
+  });
+});
+
+describe('Game settings, for a pack that describes none', () => {
+  const modern = 'version:3955\nenableVsync:false\nfullscreen:true\ngraphicsMode:1\nguiScale:2\nmaxFps:260\nrenderDistance:16\nlang:fr_fr\nkey_key.forward:key.keyboard.w\nkey_key.chat:key.keyboard.t:\nsoundCategory_master:1.0\nsoundCategory_music:0.5\n';
+  beforeEach(() => { fs.rmSync(file('launcher-settings.json')); fs.rmSync(file('config/defaultoptions/options.txt')); });
+
+  it('shows what the game wrote and changes one line only', () => {
+    put('options.txt', modern);
+    expect(shown()).toEqual(['graphics', 'view', 'fps', 'vsync', 'fullscreen', 'volume', 'music', 'language', 'scale', 'key.forward', 'key.chat']);
+    new PackSettingsStore(directory).set('view', '8');
+    expect(get('options.txt')).toBe(modern.replace('renderDistance:16', 'renderDistance:8'));
+    expect(() => new PackSettingsStore(directory).set('view', '99')).toThrow();
+  });
+
+  it('waits for the first launch rather than hide the settings the pack starts with', () => {
+    expect(new PackSettingsStore(directory).view(machine)).toEqual({ state: 'first-launch', damaged: [], sections: [] });
+    expect(() => new PackSettingsStore(directory).set('view', '8')).toThrow();
+    expect(fs.existsSync(file('options.txt'))).toBe(false);
+  });
+
+  it('starts from the settings of the pack when it brings some', () => {
+    for (const from of ['config/defaultoptions/options.txt', 'configureddefaults/options.txt', 'config/yosbr/options.txt']) {
+      put(from, modern);
+      new PackSettingsStore(directory).set('volume', '0.3');
+      expect(get('options.txt')).toBe(modern.replace('master:1.0', 'master:0.3'));
+      expect(get(from)).toBe(modern);
+      fs.rmSync(file('options.txt')); fs.rmSync(file(from));
+    }
+  });
+
+  it('leaves out what an old version of the game writes differently', () => {
+    put('options.txt', 'version:1343\nrenderDistance:12\nfancyGraphics:true\nlang:en_US\nkey_key.forward:17\nsoundCategory_master:1.0\n');
+    expect(shown()).toEqual(['view', 'volume']);
+  });
+
+  it('puts a damaged game file aside', () => {
+    put('options.txt', 'renderDistance:1\0');
+    expect(new PackSettingsStore(directory).view(machine).damaged).toEqual(['options.txt']);
+    new PackSettingsStore(directory).repair();
+    expect(fs.existsSync(file('options.txt'))).toBe(false);
   });
 });

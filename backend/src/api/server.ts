@@ -22,6 +22,7 @@ import { integrationRoutes } from './packs/integrations';
 import { integrationServiceRoutes } from './routes/integrations';
 import { startSftpServer } from '../sftp/server';
 
+const { version } = require('../../package.json') as { version: string };
 const server = Fastify({
   trustProxy: true,
   logger: { level: process.env.NODE_ENV === 'production' ? 'info' : 'warn' },
@@ -55,7 +56,7 @@ async function main() {
       req.log.error({ err: error }, 'Database readiness check failed');
       return reply.status(503).send({ status: 'unavailable' });
     }
-    return { status: 'ok', version: '3.0.0', timestamp: new Date().toISOString() };
+    return { status: 'ok', version, timestamp: new Date().toISOString() };
   });
   server.get('/api/events', { preHandler: [authenticateRequest] }, async (req, reply) => liveUpdates.add(req, reply));
 
