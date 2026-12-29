@@ -265,3 +265,9 @@ pre { user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; font: 1
 .error, #status.error { color: #ffb0b8; }
 @media (max-width: 1000px) { .stage { grid-template-columns: minmax(0, 1fr) 260px; gap: 22px; } .username-field { width: 190px; } #play { min-width: 150px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+.skin-control { flex-basis: 100%; display: flex; align-items: center; gap: 18px; }
+.skin-control canvas { width: 64px; height: 128px; image-rendering: pixelated; flex: none; }
+.skin-control > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.skin-control input { flex: 1; min-width: 200px; height: 36px; padding: 0 12px; background: #1a1a1e; color: #fff; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.skin-control .secondary { height: 36px; }
+.skin-control small { flex-basis: 100%; font-size: 13px; color: #7fe0a6; }

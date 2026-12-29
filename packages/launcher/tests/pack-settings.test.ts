@@ -53,6 +53,16 @@ describe('Pack settings', () => {
     expect(value('forward').value).toBe('key.keyboard.w:ALT');
   });
 
+  it('takes a nickname or a clean https link as a skin', () => {
+    put('launcher-settings.json', JSON.stringify({ protocol: 1, sections: [{ id: 'skin', title: 'Skin', settings: [{ id: 'skin', title: 'Skin', type: 'skin', default: '', image: 'config/skin.png', link: { title: 'Find one', url: 'https://namemc.com' }, read: { file: 'config/skin.properties', key: 'wish' } }] }] }));
+    const store = new PackSettingsStore(directory);
+    for (const good of ['Notch', 'https://textures.minecraft.net/texture/ab12', '']) { store.set('skin', good); expect(value('skin').value).toBe(good); }
+    for (const bad of ['two words', 'http://a.b/c', 'https://a.b/c d', 'https://user@a.b/c', 'https://a.b:8080/c', 'x\nslim=true']) expect(() => store.set('skin', bad)).toThrow();
+    expect((value('skin') as { images?: object }).images).toBeUndefined();
+    put('config/skin.png', 'picture');
+    expect(value('skin')).toMatchObject({ images: { current: expect.stringMatching(/^data:image\/png;base64,/) } });
+  });
+
   it('advises from the machine', () => {
     expect(value('quality').advised).toBe('high');
     expect(new PackSettingsStore(directory).view({ ...machine, memoryMb: 8192 }).sections[0].settings[0].advised).toBe('low');

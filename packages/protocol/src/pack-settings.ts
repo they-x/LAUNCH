@@ -32,7 +32,12 @@ const setting = z.discriminatedUnion('type', [
     ...base, type: z.literal('range'), min: z.number(), max: z.number(), step: z.number().positive(),
     unit: z.enum(['', '%']).default(''), labels: z.record(z.string().max(20), text).optional()
   }).strict(),
-  z.object({ ...base, type: z.literal('key') }).strict()
+  z.object({ ...base, type: z.literal('key') }).strict(),
+  /** A nickname or a picture link, which the game applies once the player is in. `image` is the current skin, saved by the game. */
+  z.object({
+    ...base, type: z.literal('skin'), image: safePath('png').optional(),
+    link: z.object({ title: text, url: z.string().url().max(200).startsWith('https://') }).strict().optional()
+  }).strict()
 ]);
 export const PackSettingsSchema = z.object({
   protocol: z.literal(1),

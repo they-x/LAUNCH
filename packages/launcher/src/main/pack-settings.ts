@@ -90,6 +90,10 @@ export class PackSettingsStore {
           }));
           if (Object.keys(images).length) seen.images = images;
         }
+        if (one.type === 'skin') {
+          const image = one.image && this.image(one.image);
+          if (image) seen.images = { current: image };
+        }
         return seen;
       })
     }));
@@ -163,6 +167,8 @@ export function changed(text: string, file: string, key: string, value: string) 
 function accepts(one: PackSetting, value: string) {
   if (one.type === 'choice') return one.choices.some(choice => choice.value === value);
   if (one.type === 'key') return /^key\.(keyboard|mouse)\.[a-z0-9.]{1,30}$/.test(value);
+  // The server decides which sites it accepts, this only keeps the line clean.
+  if (one.type === 'skin') return /^(\w{0,16}|https:\/\/[\w.-]+\/[\w./?=&%~+-]{1,180})$/.test(value);
   const number = Number(value);
   return /^-?\d+(\.\d+)?$/.test(value) && number >= one.min && number <= one.max;
 }

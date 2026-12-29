@@ -45,6 +45,8 @@ A text is a string, or one string per language. The launcher falls back to Engli
 | `labels` | Words shown for some values of a range, such as `"260": "No limit"`. |
 | `advice` | First rule that fits this computer wins: `memoryBelowMb`, `memoryFromMb`, `threadsAtMost`, `threadsFrom`, `cards` (parts of the graphics card's name). The card's name stays on the computer. |
 
+A setting of type `skin` takes a nickname or an https link. `image` is the current skin, a PNG the game saves, and `link` opens a website in the browser. The game applies the wish once the player is in, so it is the server that knows who is asking, and then clears it.
+
 Two file formats are understood: `key:value` in `.txt` files, as in `options.txt`, and `key=value` in `.properties` files. Every other line is kept as it is.
 
 A choice between `true` and `false` becomes a switch. When the setting still has its default value, that value is not one of the choices and an advice fits, the home screen offers it once.
