@@ -33,11 +33,13 @@ export interface BuildLauncherOptions {
   userId?: string;
   instanceId: string;
   artifactFormat?: 'zip' | 'native';
+  /** Made by the worker to replace an installer of an older launcher. */
+  automatic?: boolean;
 }
 
 export async function reserveLauncherBuild(options: BuildLauncherOptions, background: boolean) {
   return withTransaction(async client => {
-    const { launcherProjectId, targetOs, userId, instanceId, artifactFormat = 'zip' } = options;
+    const { launcherProjectId, targetOs, userId, instanceId, artifactFormat = 'zip', automatic = false } = options;
     const project = await client.query('SELECT id FROM launcher_projects WHERE id = $1 FOR UPDATE', [launcherProjectId]);
     if (!project.rowCount) return null;
     const existing = await client.query(
@@ -51,15 +53,15 @@ export async function reserveLauncherBuild(options: BuildLauncherOptions, backgr
     const count = await client.query('SELECT COUNT(*) FROM launcher_builds WHERE launcher_project_id = $1', [launcherProjectId]);
     const version = `1.0.${Number(count.rows[0].count) + 1}`;
     const result = await client.query(
-      `INSERT INTO launcher_builds (launcher_project_id, version, target_os, status, logs, created_by_user_id, instance_id, artifact_format)
-       VALUES ($1, $2, $3, $4, '', $5, $6, $7) RETURNING id, version, target_os, status, created_at, instance_id, artifact_format`,
-      [launcherProjectId, version, targetOs, background ? 'pending' : 'building', userId ?? null, instanceId, artifactFormat]
+      `INSERT INTO launcher_builds (launcher_project_id, version, target_os, status, logs, created_by_user_id, instance_id, artifact_format, automatic)
+       VALUES ($1, $2, $3, $4, '', $5, $6, $7, $8) RETURNING id, version, target_os, status, created_at, instance_id, artifact_format`,
+      [launcherProjectId, version, targetOs, background ? 'pending' : 'building', userId ?? null, instanceId, artifactFormat, automatic]
     );
     const build = result.rows[0];
     if (background) {
       const { rows: [instance] } = await client.query('SELECT endpoint_id FROM instances WHERE id = $1', [instanceId]);
       await JobQueue.enqueue('build_launcher', { buildId: build.id, instanceId }, {
-        endpointId: instance?.endpoint_id, userId, execute: client.query.bind(client) as typeof query
+        endpointId: instance?.endpoint_id, userId, priority: automatic ? -1 : 0, execute: client.query.bind(client) as typeof query
       });
     }
     return build;
@@ -87,8 +89,8 @@ export async function buildLauncherArtifact(buildId: string, instanceId: string)
   const runtimePath = native ? temporaryPath + '.zip' : temporaryPath;
   try {
     await fs.promises.mkdir(BUILDS_DIR, { recursive: true, mode: 0o755 });
-    await query("UPDATE launcher_builds SET status = 'building', logs = $2 WHERE id = $1",
-      [buildId, `[${new Date().toISOString()}] Initialisation du build ${version} pour ${targetOs}...\n`]);
+    await query("UPDATE launcher_builds SET status = 'building', logs = $2, revision = $3 WHERE id = $1",
+      [buildId, `[${new Date().toISOString()}] Initialisation du build ${version} pour ${targetOs}...\n`, process.env.PACKPANEL_BUILD_REVISION || null]);
     // 4. Fetch linked instances
     const instRes = await query(
       `SELECT i.*, lpi.is_default, e.slug as endpoint_slug

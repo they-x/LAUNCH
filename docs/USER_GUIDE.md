@@ -37,6 +37,8 @@ Enable **Launcher**, customize the name, color, images and links, then build and
 
 Installers take the pack's icon, colors and images. Prepare a new installer after changing them. Launchers that are already installed pick up the new icon on their next start.
 
+When LAUNCH itself is updated with a new launcher, it prepares every existing installer again and replaces it, on all packs. Shared installers stay shared. The old one stays available until the new one is ready, and is then deleted.
+
 | System | What players get |
 | --- | --- |
 | Windows | A setup window, a desktop shortcut they can decline, a Start menu shortcut and an uninstaller that keeps game files. |

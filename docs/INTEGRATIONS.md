@@ -49,6 +49,7 @@ All addresses start with `https://<files domain>/player-services/<instance id>/i
   "protocol": 1,
   "title": { "en": "Quests", "fr": "Quêtes" },
   "icons": { "part": "<SHA-256>", "size": 64, "columns": 32 },
+  "pictures": ["<SHA-256>"],
   "groups": [{ "id": "A1", "title": "§6First steps", "section": "Main story", "total": 12, "icon": 0, "page": "<SHA-256>" }]
 }
 ```
@@ -62,6 +63,7 @@ Without `page`, the launcher shows the group as a card with its count.
 A part is a file named after the SHA-256 of its exact content, up to 8 MB. Send only those listed in `missing`. Parts no longer named by the catalog are removed.
 
 - **Icons**: one PNG or WebP picture holding every icon in squares of `size` pixels, `columns` per line. Everywhere else, `icon` is a position in it, from 0, line by line.
+- **Pictures**: PNG or WebP, up to 4,000, for steps that need an illustration. `picture` in a step names one of them. Everyone can load them, like the icons.
 - **Page**: the map of a group.
 
 ```json
@@ -69,7 +71,7 @@ A part is a file named after the SHA-256 of its exact content, up to 8 MB. Send 
   "protocol": 1,
   "steps": [{
     "id": "q2", "title": "Mine some iron", "subtitle": "Underground", "text": ["Look for §7grey§r stone."],
-    "x": 2, "y": 0, "size": 1, "shape": "gear", "icon": 4,
+    "x": 2, "y": 0, "size": 1, "shape": "gear", "icon": 4, "picture": "<SHA-256>",
     "tasks": [{ "title": "Raw Iron", "icon": 5 }],
     "needs": ["q1"], "secret": true
   }]

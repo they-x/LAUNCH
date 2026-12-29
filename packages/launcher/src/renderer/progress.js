@@ -297,6 +297,12 @@ function openStep(integration, page, id) {
     tasks.append(...step.tasks.map(task => { const row = make('li'); row.append(icon(integration, task.icon, 24), rich('span', '', task.title)); return row; }));
     sheet.append(make('h3', '', t('questTasks')), tasks);
   }
+  if (step.picture && integration.catalog.pictures?.includes(step.picture) && /^https:/.test(integrations.address)) {
+    const picture = make('img', 'quest-picture');
+    picture.src = `${integrations.address}/${integration.key}/parts/${step.picture}`; picture.alt = '';
+    picture.onerror = () => picture.remove();
+    sheet.append(picture);
+  }
   if (step.text.length) {
     const text = make('div', 'quest-text');
     text.append(...step.text.map(line => rich('p', '', line)));

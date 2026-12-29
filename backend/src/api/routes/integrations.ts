@@ -58,13 +58,13 @@ export async function integrationServiceRoutes(server: FastifyInstance) {
 
   /** Parts named by the catalog and not received yet. */
   async function missing(client: Pick<PoolClient, 'query'>, integration: string, catalog: ProgressCatalog) {
-    const wanted = [...new Set([catalog.icons?.part, ...catalog.groups.map(group => group.page)].filter(part => part !== undefined))];
+    const wanted = [...new Set([catalog.icons?.part, ...catalog.pictures ?? [], ...catalog.groups.map(group => group.page)].filter(part => part !== undefined))];
     const { rows } = await client.query('SELECT hash FROM integration_parts WHERE integration_id = $1', [integration]);
     const held = new Set(rows.map(row => row.hash));
     return { wanted, missing: wanted.filter(part => !held.has(part)) };
   }
 
-  server.put('/:id/integrations/:key/catalog', { bodyLimit: 368_000 }, async (req, reply) => {
+  server.put('/:id/integrations/:key/catalog', { bodyLimit: 1_048_576 }, async (req, reply) => {
     const integration = await open(req, reply);
     if (!integration) return reply;
     const catalog = ProgressCatalogSchema.safeParse(json(req.body));
