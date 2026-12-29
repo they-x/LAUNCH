@@ -35,6 +35,8 @@ find "$DATA_DIR/storage/endpoints" -path '*/releases' -type d -exec chmod 755 {}
 find "$DATA_DIR/storage/endpoints" -path '*/releases/*' -type d -exec chmod 755 {} +
 find "$DATA_DIR/storage/endpoints" -path '*/releases/*' -type f -exec chmod 644 {} +
 docker compose up -d --no-build
+# nginx keeps the address the API had before it was recreated.
+docker compose exec -T nginx nginx -s reload
 ADMIN_PORT=$(docker compose port nginx 8080 | head -n 1); ADMIN_PORT=${ADMIN_PORT##*:}
 FILES_PORT=$(docker compose port nginx 8081 | head -n 1); FILES_PORT=${FILES_PORT##*:}
 for attempt in $(seq 1 30); do
