@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 3.4.0 — 2026-12-30
+
+- Added a **Map** page: the map Diorama draws while the player explores, readable with the game closed, with the player and their waypoints. It only appears for packs with Diorama. See [Integrations](docs/INTEGRATIONS.md#map).
+- When the game crashes, the launcher now **explains why** in plain words, names the mod or the setting involved, offers the fix it can make itself, and says whether the report was sent. A separate crash mod is no longer needed.
+- Chapters a player has not discovered stay out of the launcher. The panel filters them, every launcher version benefits.
 
 ## 3.3.1 — 2026-12-29
 

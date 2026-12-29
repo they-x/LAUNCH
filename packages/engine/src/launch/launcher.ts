@@ -7,6 +7,24 @@ import { AuthProfile, InstanceManifestV2 } from '@packpanel/protocol';
 import { MojangVersionJson } from '../mojang/version.js';
 import { evaluateRules } from '../utils/platform.js';
 import { closeWindowsGame } from './windows-close.js';
+import { diagnoseCrash } from './diagnosis.js';
+
+/** The newest matching file written since `after`, first 60 KB. Nothing if there is none or it cannot be read. */
+function latestText(directory: string, name: RegExp, after: number) {
+  try {
+    const newest = fs.readdirSync(directory, { withFileTypes: true })
+      .filter(file => file.isFile() && name.test(file.name))
+      .map(file => ({ file: path.join(directory, file.name), time: fs.statSync(path.join(directory, file.name)).mtimeMs }))
+      .filter(({ time }) => time >= after)
+      .sort((a, b) => b.time - a.time)[0];
+    if (!newest) return undefined;
+    const input = fs.openSync(newest.file, 'r');
+    try {
+      const buffer = Buffer.alloc(60_000);
+      return { file: newest.file, text: buffer.toString('utf8', 0, fs.readSync(input, buffer, 0, buffer.length, 0)) };
+    } finally { fs.closeSync(input); }
+  } catch { return undefined; }
+}
 
 export interface LaunchOptions {
   javaPath: string;
@@ -158,9 +176,14 @@ export class MinecraftLauncher extends EventEmitter {
 
     this.process = proc;
     this.stopping = false;
+    const lastLines: string[] = [];
 
     for (const input of [proc.stdout, proc.stderr]) {
-      createInterface({ input, crlfDelay: Infinity }).on('line', line => this.emit('log', line));
+      createInterface({ input, crlfDelay: Infinity }).on('line', line => {
+        // Chat is left out: a player could write the words of an error.
+        if (!/\[(?:CHAT|WHISPER)\]/i.test(line) && lastLines.push(line) > 400) lastLines.shift();
+        this.emit('log', line);
+      });
     }
 
     proc.on('error', (err) => {
@@ -170,29 +193,16 @@ export class MinecraftLauncher extends EventEmitter {
     proc.on('close', (code, signal) => {
       this.process = null;
       if (!this.stopping && (code !== 0 || signal)) {
-        // Check for latest crash report
-        const crashDir = path.join(options.gameDir, 'crash-reports');
-        let latestCrashContent: string | null = null;
-        try {
-          const files = fs.readdirSync(crashDir, { withFileTypes: true })
-            .filter(file => file.isFile() && file.name.endsWith('.txt'))
-            .map(file => ({ name: file.name, time: fs.statSync(path.join(crashDir, file.name)).mtimeMs }))
-            .filter(file => file.time >= startedAt)
-            .sort((a, b) => b.time - a.time);
-          if (files.length) {
-            const fd = fs.openSync(path.join(crashDir, files[0].name), 'r');
-            try {
-              const buffer = Buffer.alloc(60_000);
-              const bytes = fs.readSync(fd, buffer, 0, buffer.length, 0);
-              latestCrashContent = buffer.toString('utf8', 0, bytes);
-            } finally { fs.closeSync(fd); }
-          }
-        } catch { /* The process output remains available without a crash report. */ }
+        const crashReport = latestText(path.join(options.gameDir, 'crash-reports'), /\.txt$/, startedAt);
+        // The Java machine writes its own report when it falls itself, next to the game.
+        const jvmReport = latestText(options.gameDir, /^hs_err_pid\d+\.log$/, startedAt);
 
         this.emit('crash', {
           exitCode: code ?? -1,
           signal,
-          crashReport: latestCrashContent
+          crashReport: crashReport?.text ?? null,
+          reportFile: crashReport?.file ?? jvmReport?.file ?? null,
+          diagnosis: diagnoseCrash({ crashReport: crashReport?.text, jvmReport: jvmReport?.text, log: lastLines.join('\n') })
         });
       } else {
         this.emit('exit', { exitCode: 0, signal });

@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { AuthProfile, EngineProgressEvent, LauncherConfigV2 } from '@packpanel/protocol';
+import type { CrashDiagnosis } from '@packpanel/engine';
 import type { ProgressPage } from '@packpanel/protocol/integrations';
+import type { GameMap } from '../main/game-map';
 import type { IntegrationsView } from '../main/integrations';
 import type { MemoryPlan } from '../main/memory';
 import type { PackSettingsView } from '../main/pack-settings';
@@ -27,6 +29,8 @@ export interface PackPanelApi {
   setOptionalFile: (choice: { path: string; enabled: boolean }) => Promise<void>;
   prepareInstance: () => Promise<void>;
   getIntegrations: () => Promise<IntegrationsView>;
+  getMaps: () => Promise<GameMap[]>;
+  getMapTile: (tile: { map: string; u: number; v: number; shrink: number }) => Promise<Uint8Array | null>;
   getIntegrationPage: (key: string, part: string) => Promise<ProgressPage | null>;
   getPackSettings: () => Promise<PackSettingsView & { running: boolean; installed: boolean }>;
   setPackSetting: (id: string, value: string) => Promise<void>;
@@ -54,7 +58,8 @@ export interface PackPanelApi {
   onProgress: (callback: (event: EngineProgressEvent) => void) => () => void;
   onPackReady: (callback: (pack: PackSummary, memory: MemoryPlan) => void) => () => void;
   onLog: (callback: (logLine: string) => void) => () => void;
-  onCrash: (callback: (crashData: { exitCode: number; crashReport?: string }) => void) => () => void;
+  onCrash: (callback: (crash: CrashDiagnosis & { exitCode: number; hasReport: boolean; reported: boolean }) => void) => () => void;
+  showCrashReport: () => Promise<void>;
 }
 
 const api: PackPanelApi = {
@@ -77,6 +82,8 @@ const api: PackPanelApi = {
   getPackStatus: () => ipcRenderer.invoke('launcher:getPackStatus'),
   setOptionalFile: choice => ipcRenderer.invoke('launcher:setOptionalFile', choice),
   prepareInstance: () => ipcRenderer.invoke('launcher:prepareInstance'),
+  getMaps: () => ipcRenderer.invoke('launcher:getMaps'),
+  getMapTile: tile => ipcRenderer.invoke('launcher:getMapTile', tile),
   getIntegrations: () => ipcRenderer.invoke('launcher:getIntegrations'),
   getIntegrationPage: (key, part) => ipcRenderer.invoke('launcher:getIntegrationPage', key, part),
   getPackSettings: () => ipcRenderer.invoke('launcher:getPackSettings'),
@@ -117,6 +124,7 @@ const api: PackPanelApi = {
     ipcRenderer.on('launcher:log', subscription);
     return () => ipcRenderer.removeListener('launcher:log', subscription);
   },
+  showCrashReport: () => ipcRenderer.invoke('launcher:showCrashReport'),
   onCrash: (callback) => {
     const subscription = (_event: any, value: any) => callback(value);
     ipcRenderer.on('launcher:crash', subscription);

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
-import { IntegrationKeySchema, PartHashSchema, type ProgressCatalog, ProgressCatalogSchema, ProgressPageSchema, ProgressReportSchema, visiblePage } from '@packpanel/protocol/integrations';
+import { IntegrationKeySchema, PartHashSchema, type ProgressCatalog, ProgressCatalogSchema, ProgressPageSchema, ProgressReportSchema, visibleCatalog, visiblePage } from '@packpanel/protocol/integrations';
 import { query, withTransaction } from '../../db';
 
 const MAX_PLAYERS = 5000;
@@ -41,7 +41,7 @@ export async function integrationServiceRoutes(server: FastifyInstance) {
        ), '[]'::jsonb) AS players
        FROM integrations n WHERE n.instance_id = $1 AND n.catalog IS NOT NULL ORDER BY n.created_at LIMIT 20`,
       [req.params.id, bearer(req) ?? '']);
-    return { integrations: rows };
+    return { integrations: rows.map(row => ({ ...row, catalog: visibleCatalog(row.catalog, row.players) })) };
   });
 
   /** The integration named in the address, if the token is its own. */

@@ -24,7 +24,7 @@ A mod on the client passes this hash to the game server after the player joins. 
 
 - There is no account to create and no code to copy.
 - The hash alone does not give access to anything.
-- The catalog and the icons are public. Keep spoilers out of chapter titles.
+- The icons and the groups not marked `secret` are public. A `secret` group leaves the panel only for players whose report names it in `groups`, or who finished a step in it.
 - Steps marked `secret` leave the panel only for players whose report names them. Lines leading to them are hidden too.
 - A server must accept a hash only from the player it belongs to.
 
@@ -50,7 +50,7 @@ All addresses start with `https://<files domain>/player-services/<instance id>/i
   "title": { "en": "Quests", "fr": "Quêtes" },
   "icons": { "part": "<SHA-256>", "size": 64, "columns": 32 },
   "pictures": ["<SHA-256>"],
-  "groups": [{ "id": "A1", "title": "§6First steps", "section": "Main story", "total": 12, "icon": 0, "page": "<SHA-256>" }]
+  "groups": [{ "id": "A1", "title": "§6First steps", "section": "Main story", "total": 12, "icon": 0, "page": "<SHA-256>", "secret": true }]
 }
 ```
 
@@ -89,7 +89,7 @@ A part is a file named after the SHA-256 of its exact content, up to 8 MB. Send 
     "player": "ec68ecdc-1148-3d6a-8fc7-04eb76cd5749",
     "name": "Alex",
     "readers": ["<SHA-256 from the launcher>"],
-    "done": { "A1": 4 },
+    "done": { "A1": 4 }, "groups": ["A1", "B2"],
     "next": [{ "id": "q2", "title": "Mine some iron", "group": "A1", "icon": 4 }],
     "recent": [{ "id": "q1", "title": "Punch a tree", "group": "A1", "at": "2026-12-28T12:00:00Z" }],
     "steps": { "done": ["q1"], "started": [], "open": ["q2"], "locked": ["q7"] }
@@ -102,3 +102,16 @@ Each report replaces the player's previous one. Send only players whose progress
 ## Limits and storage
 
 A pack has up to 20 integrations. Each keeps its 5,000 most recently updated players. Progress left unchanged for 180 days is removed by the regular clean-up. Removing an integration erases everything it received.
+
+## Map
+
+The **Map** page reads the tiles that the Diorama mod keeps in the game folder, `diorama/<world>/dim-<dimension>/surface-<pitch>/<u>_<v>.omt`. The page shows the world played last. Nothing leaves the computer.
+
+A mod can place the player and their waypoints by writing `launch/place.json` in the game folder. The player's dimension is shown first, and marks belong to that dimension.
+
+```json
+{ "dimension": "minecraft:overworld", "x": 768, "y": 75, "z": 0,
+  "marks": [{ "name": "Home", "color": "#50c8ff", "x": 808, "y": 76, "z": 40 }] }
+```
+
+Without this file, the map opens in the middle of the explored area.

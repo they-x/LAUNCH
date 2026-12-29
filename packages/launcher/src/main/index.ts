@@ -14,6 +14,7 @@ import {
   InstanceSynchronizer
 } from '@packpanel/engine';
 import { PlayerCloud } from './player-cloud';
+import { GameMaps, TileRequestSchema } from './game-map';
 import { Integrations } from './integrations';
 import { PackSettingsStore } from './pack-settings';
 import { planMemory } from './memory';
@@ -120,7 +121,9 @@ function reportCloudIssue() {
   mainWindow?.webContents.send('launcher:cloudIssue');
 }
 
+/** True once the panel has the log of this game. */
 async function finishGame(exitCode: number) {
+  let reported = false;
   const session = gameSession;
   gameSession = undefined;
   if (session?.played) {
@@ -128,13 +131,14 @@ async function finishGame(exitCode: number) {
     const log = liveLog.split('\n').filter(line => !/\[(?:CHAT|WHISPER)\]/i.test(line)).join('\n').slice(-30_000);
     await Promise.all([
       session.saveOptions?.().catch(reportCloudIssue),
-      cloud.sendLog({ id: session.id, player: session.player, exitCode, log })
+      cloud.sendLog({ id: session.id, player: session.player, exitCode, log }).then(sent => { reported = sent; })
         .catch(() => recordLog('PackPanel: Minecraft diagnostics could not be sent.'))
     ]);
   }
   launchInProgress = false;
   flushLog();
   if (quitAfterGame && !mainWindow) app.quit();
+  return reported;
 }
 
 let liveLog = '';
@@ -175,10 +179,16 @@ engine.on('exit', async () => {
   await finishGame(0);
   mainWindow?.webContents.send('launcher:progress', { step: 'stopped', progress: 0, message: 'Minecraft est arrêté.' });
 });
-engine.on('crash', async ({ exitCode, crashReport }) => {
-  recordLog(crashReport ? `Minecraft (${exitCode})\n${crashReport}` : `Minecraft (${exitCode})`);
-  await finishGame(exitCode);
-  mainWindow?.webContents.send('launcher:crash', { exitCode });
+let crashFile: string | null = null;
+engine.on('crash', async ({ exitCode, crashReport, reportFile, diagnosis }) => {
+  crashFile = reportFile;
+  // The verdict comes last: the panel keeps the end of the log.
+  recordLog(`${crashReport ? `${crashReport}\n` : ''}Minecraft (${exitCode}) ${diagnosis.kind}${diagnosis.mods.length ? ` · ${diagnosis.mods.join(', ')}` : ''} · ${diagnosis.detail}`);
+  const reported = await finishGame(exitCode);
+  if (!mainWindow) return;
+  mainWindow.webContents.send('launcher:crash', { exitCode, ...diagnosis, detail: redactDiagnostics(diagnosis.detail, os.homedir()), hasReport: Boolean(crashFile), reported });
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
 });
 engine.on('error', error => recordLog(error.message));
 
@@ -387,6 +397,9 @@ function card() {
     return auxAttributes?.glRenderer || gpuDevice?.find(device => device.active)?.deviceString || '';
   }).catch(() => '');
 }
+const gameMaps = new GameMaps(instanceDirectory);
+ipcMain.handle('launcher:getMaps', () => gameMaps.list());
+ipcMain.handle('launcher:getMapTile', (_event, value: unknown) => gameMaps.tile(TileRequestSchema.parse(value)));
 ipcMain.handle('launcher:getPackSettings', async () => {
   const machine = { memoryMb: totalMemoryMb, threads: os.cpus().length, card: await card() };
   return { ...packSettings().view(machine), running: launchInProgress, installed: !!readInstalledPack() };
@@ -417,6 +430,7 @@ ipcMain.handle('launcher:setShareLogs', (_event, value: unknown) => {
   playerCloud().setShareLogs(z.boolean().parse(value));
 });
 ipcMain.handle('launcher:getLastLog', async () => liveLog || readPlayerFile('last-launch.log'));
+ipcMain.handle('launcher:showCrashReport', () => { if (crashFile && fs.existsSync(crashFile)) shell.showItemInFolder(crashFile); });
 ipcMain.handle('launcher:copyDiagnostics', async () => {
   const log = liveLog || readPlayerFile('last-launch.log');
   if (!log) return false;

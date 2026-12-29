@@ -7,7 +7,7 @@ const part = 'b'.repeat(64);
 const address = `https://cdn.example.test/player-services/${id}/integrations`;
 const answer = { integrations: [{
   key: 'quests', catalog: { protocol: 1, title: { en: 'Quests', fr: 'Quêtes' }, groups: [{ id: 'A1', title: 'First steps', total: 4, page: part }] },
-  players: [{ name: 'Alex', done: { A1: 2 }, next: [{ title: 'Mine iron', group: 'A1' }], recent: [], steps: { done: ['q1'], started: [], open: [], locked: [] }, updatedAt: '2026-12-28T12:00:00+00:00' }]
+  players: [{ name: 'Alex', done: { A1: 2 }, next: [{ title: 'Mine iron', group: 'A1' }], recent: [], groups: [], steps: { done: ['q1'], started: [], open: [], locked: [] }, updatedAt: '2026-12-28T12:00:00+00:00' }]
 }] };
 let files: Map<string, string>;
 const open = (manifestUrl = 'https://cdn.example.test/pack/packpanel.json') => new Integrations({ id, manifestUrl }, {

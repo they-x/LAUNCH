@@ -35,7 +35,7 @@ const translations = {
     logPrivacy: 'Relis le journal avant de le transmettre. Il peut contenir des messages de jeu.',
     logCopied: 'Diagnostic copié.', logEmpty: 'Aucun diagnostic disponible.',
     optionalTitle: 'Fichiers facultatifs', optionalHint: 'Tes choix s’appliqueront lors de la prochaine préparation ou du prochain lancement.',
-    progressTab: 'Progression', progressOpen: 'Voir', progressNext: 'À faire maintenant', progressRecent: 'Derniers succès', progressCount: '{done} sur {total}',
+    mapTab: 'Carte', mapWhere: 'Où je suis', mapMiddle: 'Au centre', progressTab: 'Progression', progressOpen: 'Voir', progressNext: 'À faire maintenant', progressRecent: 'Derniers succès', progressCount: '{done} sur {total}',
     progressFirst: 'Joue une première fois avec ce launcher. Ta progression s’affichera ici.', progressOffline: 'Hors ligne. Voici la dernière progression reçue.', progressAt: 'Reçue {when}', progressUntitled: 'Chapitres',
     questTasks: 'Objectifs', quest_done: 'Terminée', quest_started: 'Commencée', quest_open: 'Disponible', quest_locked: 'Verrouillée', questZoomIn: 'Agrandir', questZoomOut: 'Réduire', questFit: 'Tout voir',
     questUnknown: 'Rien de découvert ici pour l’instant.', questOffline: 'Ce chapitre s’affichera une fois en ligne.',
@@ -48,6 +48,15 @@ const translations = {
     resolving_version: 'Vérification de Minecraft et du modloader…', syncing_files: 'Mise à jour des fichiers du jeu…', checking_java: 'Vérification de Java…',
     downloading_java: 'Téléchargement de Java…', downloading_assets: 'Préparation des fichiers Minecraft…', launching: 'Démarrage de Minecraft…', running: 'Minecraft est en cours d’exécution.',
     downloadingFile: 'Téléchargement : {file}', assets: 'Textures et sons {count}', libraries: 'Bibliothèques {count}',
+    crashIntro: 'Le jeu s’est arrêté', crashDetails: 'Détails', crashFile: 'Voir le rapport', crashAgain: 'Rejouer', crashSent: 'Le rapport a été envoyé à l’équipe du pack.',
+    crash_memory: 'Le jeu a manqué de mémoire', crash_memory_text: 'Donne-lui un peu plus de mémoire, ou baisse la distance de vue et les textures.', crash_memory_fix: 'Régler la mémoire',
+    crash_computer_memory: 'Ton PC a manqué de mémoire', crash_computer_memory_text: 'Ferme ton navigateur et les autres programmes, puis relance le jeu. S’il recommence, donne moins de mémoire au jeu.', crash_computer_memory_fix: 'Régler la mémoire',
+    crash_graphics: 'La carte graphique a lâché', crash_graphics_text: 'Mets à jour le pilote de ta carte graphique, puis redémarre ton PC. Si cela recommence, coupe les shaders.', crash_graphics_fix: 'Régler les graphismes',
+    crash_disk: 'Ton disque est plein', crash_disk_text: 'Libère quelques gigaoctets, puis relance le jeu.', crash_disk_fix: 'Ouvrir le dossier',
+    crash_damaged: 'Un fichier du jeu est abîmé', crash_damaged_text: 'La réparation vérifie tous les fichiers et remplace ceux qui sont abîmés.', crash_damaged_fix: 'Réparer',
+    crash_mod: 'Un mod a échoué', crash_mod_text: 'Tu peux rejouer tout de suite. Si cela recommence au même endroit, dis ce que tu faisais à l’équipe du pack.', crash_mod_fix: 'Réparer',
+    crash_java: 'Java s’est arrêté', crash_java_text: 'Relance le jeu. Si cela recommence, redémarre ton PC et répare le pack.', crash_java_fix: 'Réparer',
+    crash_unknown: 'Une erreur sans cause connue', crash_unknown_text: 'Relance le jeu. Si cela recommence, copie le diagnostic et envoie-le à l’équipe du pack.', crash_unknown_fix: 'Réparer',
     crash: 'Le jeu s’est arrêté avec une erreur ({code}). Consulte le journal dans les réglages.', nicknameError: 'Choisis un pseudo de 3 à 16 caractères : lettres, chiffres et tiret bas.',
     memoryError: 'Choisis une allocation mémoire valide, entre 1024 Mo et la mémoire disponible.', argumentError: 'Vérifie les guillemets de tes arguments JVM.',
     genericError: 'Une erreur est survenue. Consulte le journal dans les réglages.', manifestError: 'Impossible de charger la version publiée. Vérifie ton connexion ou contacte la personne qui gère le pack.', missingInstance: 'Aucune instance configurée.', device: 'Ouvre {url} et saisis le code {code}.'
@@ -86,7 +95,7 @@ const translations = {
     logPrivacy: 'Review the log before sharing it. It can contain in-game messages.',
     logCopied: 'Diagnostics copied.', logEmpty: 'No diagnostics yet.',
     optionalTitle: 'Optional files', optionalHint: 'Your choices will take effect the next time you prepare or launch the pack.',
-    progressTab: 'Progress', progressOpen: 'View', progressNext: 'Do next', progressRecent: 'Latest achievements', progressCount: '{done} of {total}',
+    mapTab: 'Map', mapWhere: 'Where I am', mapMiddle: 'Centre', progressTab: 'Progress', progressOpen: 'View', progressNext: 'Do next', progressRecent: 'Latest achievements', progressCount: '{done} of {total}',
     progressFirst: 'Play once with this launcher. Your progress will show here.', progressOffline: 'Offline. This is the last progress received.', progressAt: 'Received {when}', progressUntitled: 'Chapters',
     questTasks: 'Tasks', quest_done: 'Completed', quest_started: 'Started', quest_open: 'Available', quest_locked: 'Locked', questZoomIn: 'Zoom in', questZoomOut: 'Zoom out', questFit: 'Show all',
     questUnknown: 'Nothing discovered here yet.', questOffline: 'This chapter will show once you are online.',
@@ -99,6 +108,15 @@ const translations = {
     resolving_version: 'Checking Minecraft and the mod loader…', syncing_files: 'Updating game files…', checking_java: 'Checking Java…',
     downloading_java: 'Downloading Java…', downloading_assets: 'Preparing Minecraft files…', launching: 'Starting Minecraft…', running: 'Minecraft is running.',
     downloadingFile: 'Downloading: {file}', assets: 'Textures and sounds {count}', libraries: 'Libraries {count}',
+    crashIntro: 'The game stopped', crashDetails: 'Details', crashFile: 'Show the report', crashAgain: 'Play again', crashSent: 'The report was sent to the pack’s team.',
+    crash_memory: 'The game ran out of memory', crash_memory_text: 'Give it a little more memory, or lower the view distance and the textures.', crash_memory_fix: 'Set the memory',
+    crash_computer_memory: 'Your PC ran out of memory', crash_computer_memory_text: 'Close your browser and other programs, then start the game again. If it happens again, give the game less memory.', crash_computer_memory_fix: 'Set the memory',
+    crash_graphics: 'The graphics card failed', crash_graphics_text: 'Update your graphics driver, then restart your PC. If it happens again, turn shaders off.', crash_graphics_fix: 'Graphics settings',
+    crash_disk: 'Your disk is full', crash_disk_text: 'Free a few gigabytes, then start the game again.', crash_disk_fix: 'Open the folder',
+    crash_damaged: 'A game file is damaged', crash_damaged_text: 'Repairing checks every file and replaces the damaged ones.', crash_damaged_fix: 'Repair',
+    crash_mod: 'A mod failed', crash_mod_text: 'You can play again right away. If it happens again at the same place, tell the pack’s team what you were doing.', crash_mod_fix: 'Repair',
+    crash_java: 'Java stopped', crash_java_text: 'Start the game again. If it happens again, restart your PC and repair the pack.', crash_java_fix: 'Repair',
+    crash_unknown: 'An error with no known cause', crash_unknown_text: 'Start the game again. If it happens again, copy the diagnostics and send them to the pack’s team.', crash_unknown_fix: 'Repair',
     crash: 'The game stopped with an error ({code}). Check the game log in Settings.', nicknameError: 'Choose a nickname with 3–16 characters: letters, numbers and underscores.',
     memoryError: 'Choose a valid memory allocation, between 1024 MB and your available memory.', argumentError: 'Check the quotation marks in your JVM arguments.',
     genericError: 'Something went wrong. Check the game log in Settings.', manifestError: 'Could not load the published release. Check your connection or contact the pack administrator.', missingInstance: 'No instance configured.', device: 'Open {url} and enter the code {code}.'
@@ -128,6 +146,7 @@ let cloudSettings;
 let cloudBusy = false;
 let backupStatus = '';
 let backupWarning = false;
+let lastCrash;
 const log = line => { el('logs').textContent = (el('logs').textContent + line + '\n').slice(-60000); el('logs').scrollTop = el('logs').scrollHeight; };
 function status(key, variables = {}, error = false) {
   statusKey = key; statusVariables = variables; statusError = error;
@@ -264,7 +283,8 @@ function setLanguage(value) {
   renderPackSettings();
   el('log-copy-status').textContent = logCopyStatus ? t(logCopyStatus) : '';
   if (progressEvent && busy) renderProgress(progressEvent); else status(statusKey, statusVariables, statusError);
-  updateMemory(); updateButtons(); renderShortcuts(); renderProgressPage();
+  updateMemory(); updateButtons(); renderShortcuts(); renderProgressPage(); renderCrash();
+  if (config) renderMaps();
 }
 el('language-fr').onclick = () => setLanguage('fr'); el('language-en').onclick = () => setLanguage('en');
 for (const name of ['minimize', 'maximize', 'close']) el('window-' + name).onclick = () => action(() => api.windowControl(name));
@@ -291,7 +311,7 @@ async function action(fn) {
     status(key, {}, true);
   }
 }
-const TABS = ['home', 'progress', 'settings'];
+const TABS = ['home', 'progress', 'map', 'settings'];
 function tab(name) {
   for (const one of TABS) {
     el(one + '-panel').hidden = one !== name;
@@ -301,6 +321,7 @@ function tab(name) {
 }
 el('home-tab').onclick = () => tab('home');
 el('progress-tab').onclick = el('home-progress-open').onclick = () => { tab('progress'); void renderBook(); void refreshProgress(); };
+el('map-tab').onclick = () => { tab('map'); void refreshMaps(); };
 el('settings-tab').onclick = () => { openSettings(); void refreshPackSettings(); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
 function renderCloud() {
   el('share-game-logs').hidden = !cloudSettings?.available;
@@ -463,12 +484,40 @@ el('stop').onclick = () => action(async () => {
 });
 api.onProgress(event => {
   progressEvent = event; renderProgress(event);
-  if (event.step === 'stopped') endWork();
+  if (event.step === 'stopped') { endWork(); void refreshMaps(); }
   else updateButtons();
 });
 api.onPackReady((pack, memory) => { packStatus = { installed: pack, latest: pack }; renderPack(); setMemoryPlan(memory); void refreshPackSettings(); });
 api.onLog(log);
-api.onCrash(crash => { endWork(); status('crash', { code: crash.exitCode }, true); });
+/** What went wrong in plain words, then the one thing to do about it. */
+function renderCrash() {
+  if (!lastCrash) return;
+  const key = 'crash_' + lastCrash.kind.replace('-', '_');
+  el('crash-title').textContent = t(key);
+  el('crash-text').textContent = t(key + '_text');
+  el('crash-fix').textContent = t(key + '_fix');
+  el('crash-mods').hidden = !lastCrash.mods.length;
+  el('crash-mods').replaceChildren(...lastCrash.mods.map(id => Object.assign(document.createElement('li'), { textContent: id })));
+  el('crash-detail').textContent = [`Minecraft ${lastCrash.exitCode}`, lastCrash.detail].filter(Boolean).join('\n');
+  el('crash-file').hidden = !lastCrash.hasReport;
+  el('crash-sent').hidden = !lastCrash.reported;
+}
+const CRASH_FIXES = {
+  memory: () => { openSettings('memory'); el('ram').focus(); }, 'computer-memory': () => { openSettings('memory'); el('ram').focus(); },
+  graphics: () => openSettings('game:graphics'), disk: () => action(() => api.openGameDirectory())
+};
+el('crash-close').onclick = () => el('crash-dialog').close();
+el('crash-again').onclick = () => { el('crash-dialog').close(); tab('home'); el('play').click(); };
+el('crash-fix').onclick = () => { el('crash-dialog').close(); (CRASH_FIXES[lastCrash.kind] ?? (() => { tab('home'); void action(preparePack); }))(); };
+el('crash-copy').onclick = () => action(async () => { el('crash-copy').textContent = t(await api.copyDiagnostics() ? 'logCopied' : 'logEmpty'); });
+el('crash-file').onclick = () => action(() => api.showCrashReport());
+api.onCrash(crash => {
+  endWork(); status('crash', { code: crash.exitCode }, true);
+  lastCrash = crash; el('crash-details').open = false; el('crash-copy').textContent = t('copyLog');
+  renderCrash();
+  if (!el('crash-dialog').open) el('crash-dialog').showModal();
+  el('crash-again').focus();
+});
 document.body.dataset.platform = api.platform;
 document.body.dataset.gameMode = String(api.gameMode);
 setLanguage(language);
@@ -494,7 +543,7 @@ action(async () => {
   el('ram').value = settings.ramMb; el('ram').max = settings.maximumMemoryMb; el('ram-range').max = settings.maximumMemoryMb; el('jvm-args').value = settings.customJvmArgs;
   el('microsoft').hidden = !config.auth.microsoft; el('username-field').hidden = !config.auth.offline;
   for (const [id, url] of [['discord', config.branding.discordUrl], ['website', config.branding.websiteUrl]]) if (url && /^https?:\/\//.test(url)) { el(id).href = url; el(id).hidden = false; }
-  void refreshProgress(); void refreshPackSettings();
+  void refreshProgress(); void refreshPackSettings(); void refreshMaps();
   await refreshCloud();
   el('logs').textContent = await api.getLastLog();
   updateMemory(); updateButtons();
@@ -506,7 +555,7 @@ action(async () => {
 const pressed = new Set();
 let nextMove = 0;
 const reachable = () => [...document.querySelectorAll('button, a[href], input, select, textarea, summary')]
-  .filter(node => !node.disabled && node.checkVisibility() && !node.closest('.titlebar .language-switch, .window-controls'));
+  .filter(node => !node.disabled && node.checkVisibility() && (!el('crash-dialog').open || el('crash-dialog').contains(node)) && !node.closest('.titlebar .language-switch, .window-controls'));
 function moveFocus(x, y) {
   const current = document.activeElement;
   const nodes = reachable();
@@ -532,7 +581,7 @@ function press(button) {
   if (button === 0) {
     if (node.matches?.('input:not([type=checkbox], [type=range]), textarea')) void api.openKeyboard();
     else if (node === document.body) moveFocus(0, 0); else node.click();
-  } else if (button === 1) { const sheet = document.querySelector('.quest-sheet .sheet-close'); if (sheet?.checkVisibility()) sheet.click(); else { tab('home'); node.blur(); } }
+  } else if (button === 1) { const sheet = document.querySelector('.quest-sheet .sheet-close'); if (el('crash-dialog').open) el('crash-dialog').close(); else if (sheet?.checkVisibility()) sheet.click(); else { tab('home'); node.blur(); } }
   else {
     const shown = TABS.filter(name => !el(name + '-tab').hidden);
     const at = shown.indexOf(document.body.dataset.tab) + (button === 5 ? 1 : -1);

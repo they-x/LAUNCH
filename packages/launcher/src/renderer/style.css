@@ -290,3 +290,39 @@ pre { user-select: text; white-space: pre-wrap; overflow-wrap: anywhere; font: 1
 .skin-control input { flex: 1; min-width: 200px; height: 36px; padding: 0 12px; background: #1a1a1e; color: #fff; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 .skin-control .secondary { height: 36px; }
 .skin-control small { flex-basis: 100%; font-size: 13px; color: #7fe0a6; }
+
+.crash-dialog { width: min(480px, calc(100% - 40px)); padding: 22px; color: #fff; background: #131417; border: 1px solid #ffffff2e; border-radius: 14px; box-shadow: 0 24px 80px #000c; }
+.crash-dialog::backdrop { background: #0a0a0bcc; }
+.crash-dialog[open] { animation: crash-in .18s ease-out; }
+@keyframes crash-in { from { opacity: 0; transform: translateY(8px); } }
+.crash-dialog header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.crash-dialog header p { font-size: 12px; color: var(--soft); }
+.crash-dialog h2 { font-size: 19px; font-weight: 650; line-height: 1.25; }
+.crash-mark { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 11px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.crash-mark svg { width: 24px; height: 24px; }
+#crash-text { color: #ffffffd9; }
+#crash-mods { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
+#crash-mods li { padding: 3px 9px; border-radius: 6px; background: #ffffff17; font: 12px ui-monospace, Consolas, monospace; user-select: text; }
+.crash-dialog details { margin-top: 14px; font-size: 13px; color: var(--soft); }
+.crash-dialog pre { max-height: 110px; overflow: auto; margin: 8px 0; padding: 10px; border-radius: 8px; background: #00000066; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.crash-dialog .secondary, .crash-dialog .primary { height: 40px; }
+.crash-dialog .primary { padding: 0 20px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 700; }
+.crash-dialog .primary:hover { filter: brightness(1.12); }
+#crash-sent { margin-top: 12px; }
+.crash-dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.crash-dialog footer #crash-close { margin-right: auto; }
+@media (prefers-reduced-motion: reduce) { .crash-dialog[open] { animation: none; } }
+
+#map-panel { position: relative; height: 100%; min-height: 380px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #0a0a0bb3; }
+#map-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+#map-canvas.held { cursor: grabbing; }
+#map-canvas:focus-visible { outline-offset: -3px; border-radius: 12px; }
+.map-worlds { position: absolute; top: 12px; left: 12px; max-width: calc(100% - 24px); display: flex; gap: 2px; padding: 4px; overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; background: #121316eb; }
+.map-worlds button { padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--soft); }
+.map-worlds button:hover { background: #ffffff14; color: #fff; }
+.map-worlds button.selected { background: #ffffff2b; color: #fff; }
+.map-tools { position: absolute; right: 12px; bottom: 12px; display: flex; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: #121316eb; }
+.map-tools button { min-width: 38px; height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.map-tools button + button { border-left: 1px solid var(--line); font-size: 18px; font-weight: 500; }
+.map-tools button:hover { background: #ffffff1a; }
+body[data-tab=map] .backdrop::after { background-color: #0a0a0be0; }

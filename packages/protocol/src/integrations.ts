@@ -31,7 +31,9 @@ export const ProgressCatalogSchema = z.object({
   groups: z.array(z.object({
     id, title: IntegrationTextSchema, section: IntegrationTextSchema.optional(), total: count, icon: icon.optional(),
     /** The map of the group, a part sent separately. */
-    page: PartHashSchema.optional()
+    page: PartHashSchema.optional(),
+    /** Kept from players who have not discovered it: only a report can show it. */
+    secret: z.boolean().optional()
   })).max(500)
 });
 export type ProgressCatalog = z.infer<typeof ProgressCatalogSchema>;
@@ -66,6 +68,8 @@ const progress = {
   done: z.record(id, count).refine(value => Object.keys(value).length <= 500),
   next: z.array(step).max(12).default([]),
   recent: z.array(step.extend({ at: z.string().datetime() })).max(12).default([]),
+  /** Secret groups this player has discovered. */
+  groups: z.array(id).max(500).default([]),
   /** Each step is named once at most. The others are locked, or unknown to the player when secret. */
   steps: z.object({ done: ids, started: ids, open: ids, locked: ids }).default({ done: [], started: [], open: [], locked: [] })
 };
@@ -87,6 +91,12 @@ export const IntegrationsAnswerSchema = z.object({
   })).max(20)
 });
 export type IntegrationsAnswer = z.infer<typeof IntegrationsAnswerSchema>;
+
+/** What one reader may see of a catalog. A finished step gives its group away. */
+export function visibleCatalog(catalog: ProgressCatalog, players: { groups?: string[]; done: Record<string, number> }[]): ProgressCatalog {
+  const known = new Set(players.flatMap(({ groups, done }) => [...groups ?? [], ...Object.keys(done)]));
+  return { ...catalog, groups: catalog.groups.filter(one => !one.secret || known.has(one.id)).map(({ secret, ...one }) => one) };
+}
 
 /** What one reader may see of a page. */
 export function visiblePage(page: ProgressPage, players: Pick<PlayerProgress, 'steps'>[]): ProgressPage {

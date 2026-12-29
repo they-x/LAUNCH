@@ -8,6 +8,7 @@ export * from './auth/offline.js';
 export * from './auth/microsoft.js';
 export * from './sync/synchronizer.js';
 export * from './launch/launcher.js';
+export * from './launch/diagnosis.js';
 export * from './utils/http.js';
 export * from './utils/hasher.js';
 export * from './utils/platform.js';

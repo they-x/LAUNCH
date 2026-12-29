@@ -187,9 +187,11 @@ export class PlayerCloud {
     };
   }
 
+  /** True when the panel kept it, false when the player or the panel does not share logs. */
   async sendLog(report: { id: string; player: string; exitCode: number; log: string }) {
-    if (!this.supported || !this.sharesLogs || !report.log) return;
+    if (!this.supported || !this.sharesLogs || !report.log) return false;
     const response = await this.request('/game-logs', 'POST', report);
     if (!response.ok) throw new Error('Could not send Minecraft diagnostics');
+    return true;
   }
 }

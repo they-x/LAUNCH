@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ProgressCatalogSchema, ProgressPageSchema, ProgressReportSchema, visiblePage } from '../src/integrations';
+import { ProgressCatalogSchema, ProgressPageSchema, ProgressReportSchema, visibleCatalog, visiblePage } from '../src/integrations';
 
 const player = { player: 'ec68ecdc-1148-3d6a-8fc7-04eb76cd5749', name: 'Alex', readers: ['a'.repeat(64)], done: { A1: 2 } };
 const report = (change = {}) => ProgressReportSchema.safeParse({ protocol: 1, players: [{ ...player, ...change }] }).success;
@@ -19,6 +19,13 @@ describe('Integration protocol', () => {
     expect(report({ done: { A1: -1 } })).toBe(false);
     expect(report({ recent: [{ title: 'Iron', at: 'yesterday' }] })).toBe(false);
     expect(ProgressReportSchema.safeParse({ protocol: 2, players: [player] }).success).toBe(false);
+  });
+  it('keeps secret groups out of the catalog until a player discovers them', () => {
+    const catalog = ProgressCatalogSchema.parse({ protocol: 1, title: 'Quests', groups: [{ id: 'a', title: 'A', total: 1 }, { id: 'b', title: 'B', total: 1, secret: true }, { id: 'c', title: 'C', total: 1, secret: true }] });
+    const seen = (...players: { groups?: string[]; done: Record<string, number> }[]) => visibleCatalog(catalog, players).groups;
+    expect(seen().map(one => one.id)).toEqual(['a']);
+    expect(seen({ groups: ['b'], done: {} }, { done: { c: 1 } }).map(one => one.id)).toEqual(['a', 'b', 'c']);
+    expect(seen({ groups: ['b'], done: {} })[1]).not.toHaveProperty('secret');
   });
   it('hides secret steps and the lines leading to them until a player discovers them', () => {
     const page = ProgressPageSchema.parse({ protocol: 1, steps: [
