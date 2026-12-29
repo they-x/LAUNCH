@@ -44,6 +44,51 @@ describe('Player files and unsafe distribution manifests', () => {
     await new InstanceSynchronizer(dir).sync(manifest([{ path: 'mods/optional.jar', policy: 'default_off' }]));
     expect(fs.readdirSync(path.join(dir, 'mods'))).toEqual([]);
   });
+  it('keeps settings changed on this computer until the pack changes them', async () => {
+    const entry = (name: string, bytes: string) => ({ path: name, policy: 'required', url: `https://example.com/${encodeURIComponent(bytes)}`, size: bytes.length, sha1: createHash('sha1').update(bytes).digest('hex') });
+    vi.stubGlobal('fetch', vi.fn(async (url: any) => new Response(decodeURIComponent(String(url).split('/').pop()!))));
+    const read = (name: string) => fs.readFileSync(path.join(dir, name), 'utf8');
+    const write = (name: string, text: string) => fs.writeFileSync(path.join(dir, name), text);
+    const first = manifest([entry('config/map.toml', 'pack one'), entry('config/hud.toml', 'same'), entry('mods/core.jar', 'mod')]);
+    const synchronizer = new InstanceSynchronizer(dir);
+    fs.mkdirSync(path.join(dir, 'config'));
+    write('config/map.toml', 'from an older launcher');
+    await synchronizer.sync(first);
+    expect(read('config/map.toml')).toBe('pack one');
+    write('config/map.toml', 'player'); write('config/hud.toml', 'player'); write('mods/core.jar', 'broken');
+    await synchronizer.sync(first);
+    expect([read('config/map.toml'), read('config/hud.toml'), read('mods/core.jar')]).toEqual(['player', 'player', 'mod']);
+    await synchronizer.sync(manifest([entry('config/map.toml', 'pack two'), entry('config/hud.toml', 'same'), entry('mods/core.jar', 'mod')]));
+    expect([read('config/map.toml'), read('config/hud.toml')]).toEqual(['pack two', 'player']);
+    write('config/hud.toml', ''); write('config/map.toml', '\0\0');
+    await synchronizer.sync(manifest([entry('config/map.toml', 'pack two'), entry('config/hud.toml', 'same')]));
+    expect([read('config/map.toml'), read('config/hud.toml')]).toEqual(['pack two', 'same']);
+  });
+  it('gives kept files to a new player once and never replaces them', async () => {
+    const entry = (name: string, bytes: string) => ({ path: name, policy: 'required', url: `https://example.com/${bytes}`, size: bytes.length, sha1: createHash('sha1').update(bytes).digest('hex') });
+    let offline = true;
+    vi.stubGlobal('fetch', vi.fn(async (url: any) => { if (offline && String(url).endsWith('pad')) return new Response('', { status: 404 }); return new Response(String(url).split('/').pop()!); }));
+    const pack = manifest([entry('mods/core.jar', 'mod'), entry('config/pad.json', 'pad')]);
+    pack.protectedPaths = ['config/pad.json'];
+    const pad = path.join(dir, 'config', 'pad.json');
+    const synchronizer = new InstanceSynchronizer(dir);
+    await expect(synchronizer.sync(pack)).rejects.toThrow();
+    offline = false;
+    await synchronizer.sync(pack);
+    expect(fs.readFileSync(pad, 'utf8')).toBe('pad');
+    fs.writeFileSync(pad, 'mine');
+    await synchronizer.sync(pack);
+    expect(fs.readFileSync(pad, 'utf8')).toBe('mine');
+    fs.rmSync(pad);
+    await synchronizer.sync(pack);
+    expect(fs.existsSync(pad)).toBe(false);
+  });
+  it('does not bring kept files back to a player installed by an older launcher', async () => {
+    fs.mkdirSync(path.join(dir, 'mods')); fs.writeFileSync(path.join(dir, 'mods', 'core.jar'), 'mod');
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
+    await new InstanceSynchronizer(dir).sync(manifest([{ path: 'mods/core.jar', policy: 'required', url: 'https://example.com/mod', size: 3, sha1: createHash('sha1').update('mod').digest('hex') }, { path: 'saves/world/level.dat', policy: 'required', url: 'https://example.com/world', size: 5, sha1: 'a'.repeat(40) }]));
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it('applies explicit optional choices without touching protected player files', async () => {
     const bytes = 'fixture';
     const sha1 = createHash('sha1').update(bytes).digest('hex');

@@ -21,7 +21,8 @@ Right-click for open, rename, copy, move, download, extract and delete. Standard
 
 - **Nouveau** and **Modifié** mark new and changed files in the workspace.
 - **Facultatif** lets players choose a mod. You set the initial selection.
-- **Gardé chez les joueurs** preserves the player’s existing copy, useful for personal options and worlds.
+- **Gardé chez les joueurs** gives the file once to new players, then never touches their copy. Useful for personal options and worlds.
+- Settings under `config`, `defaultconfigs` and `local` keep what players change. The pack’s version returns only when you publish a new one for that file.
 - **Privé** keeps the file out of player distribution. Keep credentials outside pack storage.
 - **Dossiers nettoyés** removes extra files added by players in selected directories. Test against a disposable profile.
 

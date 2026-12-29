@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 3.3.1 — 2026-12-29
+
+- Settings changed inside a mod now **stay** when the game starts again. The pack's version comes back only when a release changes that file.
+- Kept files (**Gardé chez les joueurs**) now reach new players once. They used to be skipped, so a first installation missed them.
+
 ## 3.3.0 — 2026-12-29
 
 - Rebuilt the launcher's **Settings**: a menu of subjects instead of one long list, one subject at a time, with the keys on two columns.

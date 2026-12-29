@@ -65,4 +65,4 @@ Let the game do the work: write a wish such as `quality=set:high`, apply it at s
 - **Damaged file.** The player is told and can replace it. The old one is kept with `.damaged-` in its name.
 - **Safety.** Paths stay inside the instance, links are refused, and only offered values can be written.
 
-Do not list these files as normal files of the release, or each update would put the pack's values back. `options.txt` is already protected; protect the others.
+If a release changes one of these files, the player gets the pack's values back. `options.txt` is already protected; protect the others.

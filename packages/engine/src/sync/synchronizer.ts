@@ -26,11 +26,39 @@ function protectedPathMatcher(manifest: InstanceManifestV2) {
   };
 }
 
+/** What each settings file looked like when the pack last delivered it. */
+const DELIVERED = '.packpanel/delivered.json';
+// Files the game and its mods rewrite. Mods, scripts and resources stay strictly equal to the release.
+const isSetting = (value: string) => /^(config|defaultconfigs|local)\//i.test(value) || /^shaderpacks\/[^/]+\.txt$/i.test(value);
+
+/** A crash can leave a settings file empty or filled with zeros: that one is repaired. */
+function isDamaged(file: string) {
+  const handle = fs.openSync(file, 'r');
+  try {
+    const first = Buffer.alloc(1);
+    return fs.readSync(handle, first, 0, 1, 0) === 0 || first[0] === 0;
+  } finally { fs.closeSync(handle); }
+}
+
 export class InstanceSynchronizer {
   private instanceDir: string;
 
   constructor(instanceDir: string) {
     this.instanceDir = instanceDir;
+  }
+
+  private readDelivered(): Record<string, string> | undefined {
+    try {
+      const value = JSON.parse(fs.readFileSync(resolveSafePath(this.instanceDir, DELIVERED), 'utf8'));
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+    } catch { return undefined; }
+  }
+
+  private writeDelivered(delivered: Record<string, string>) {
+    const target = resolveSafePath(this.instanceDir, DELIVERED);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(`${target}.tmp`, JSON.stringify(delivered));
+    fs.renameSync(`${target}.tmp`, target);
   }
 
   listOptionalFiles(manifest: InstanceManifestV2, choices: OptionalChoices = {}) {
@@ -112,6 +140,13 @@ export class InstanceSynchronizer {
     // 1. Determine which files need downloading
     const filesToDownload: InstanceFileEntryV2[] = [];
     const optionalToRemove: string[] = [];
+    let before = this.readDelivered();
+    // Nothing of the pack is here yet: remember it now, so an interrupted installation still ends complete.
+    if (!before && !manifest.files.some(file => !isProtected(file.path) && fs.existsSync(resolveSafePath(this.instanceDir, file.path)))) {
+      before = {};
+      this.writeDelivered(before);
+    }
+    const delivered: Record<string, string> = Object.create(null);
     const validManifestPaths = new Set<string>();
     const comparisonPath = (value: string) => process.platform === 'win32' ? value.toLowerCase() : value;
 
@@ -121,7 +156,11 @@ export class InstanceSynchronizer {
       validManifestPaths.add(comparisonPath(normalizedPath));
 
       if (isProtected(normalizedPath)) {
-        continue; // Never overwrite player-protected files
+        // Never overwrite the player's copy. Give the pack's one once, then a deleted file stays deleted.
+        const key = comparisonPath(normalizedPath);
+        if (before && !isOptional(file) && !Object.hasOwn(before, key) && !fs.existsSync(resolveSafePath(this.instanceDir, normalizedPath))) filesToDownload.push(file);
+        if (!isOptional(file)) delivered[key] = file.sha1;
+        continue;
       }
 
       const localPath = resolveSafePath(this.instanceDir, normalizedPath);
@@ -135,12 +174,17 @@ export class InstanceSynchronizer {
           continue;
         }
       }
+      const sha1 = file.sha1.toLowerCase();
+      const key = comparisonPath(normalizedPath);
+      if (isSetting(normalizedPath)) delivered[key] = sha1;
       if (!fs.existsSync(localPath)) {
         filesToDownload.push(file);
       } else {
         try {
           const hashes = await computeFileHashes(localPath);
-          if (hashes.sha1 !== file.sha1.toLowerCase() || (file.sha256 && hashes.sha256 !== file.sha256.toLowerCase())) {
+          if (hashes.sha1 !== sha1 || (file.sha256 && hashes.sha256 !== file.sha256.toLowerCase())) {
+            // Changed on this computer, and not by the pack since it was delivered: the player's settings stay.
+            if (isSetting(normalizedPath) && before?.[key] === sha1 && !isDamaged(localPath)) continue;
             filesToDownload.push(file);
           }
         } catch (e) {
@@ -177,6 +221,7 @@ export class InstanceSynchronizer {
 
     await Promise.all(workers);
     downloadSignal.throwIfAborted();
+    this.writeDelivered(delivered);
     for (const relativePath of optionalToRemove) {
       await fs.promises.rm(resolveSafePath(this.instanceDir, relativePath), { force: true });
     }
