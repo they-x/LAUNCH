@@ -2,6 +2,7 @@ const api = window.packpanel;
 const el = id => document.getElementById(id);
 const translations = {
   fr: {
+    settingsGame: 'Jeu', settingsLauncher: 'Launcher', shortcutsTitle: 'Raccourcis', backupPage: 'Sauvegarde', filesPage: 'Fichiers et journal', advanced: 'Avancé',
     serverTitle: 'Serveur', shortcutDesktop: 'Raccourci sur le Bureau', shortcutDesktopHint: 'Ouvre le launcher depuis le Bureau.', shortcutSteam: 'Dans Steam', shortcutSteamHint: 'Avec sa jaquette, son logo et son icône. Si les images manquent, redémarre Steam.', steamOpen: 'Ferme Steam pour retirer le jeu, ou retire-le depuis Steam.', steamFailed: 'Steam n’a pas ajouté le jeu. Ferme Steam, puis réessaie.', shortcutMenu: 'Dans le menu des applications', shortcutMenuHint: 'Range le launcher avec tes autres applications.', shortcutError: 'Le raccourci n’a pas pu être modifié.',
     packSettingsRunning: 'Ferme le jeu pour changer ces réglages.', packSettingsFirst: 'Réglages du jeu', packSettingsFirstLaunch: 'Lance le jeu une première fois. Ses graphismes, son volume, sa langue et ses touches se règleront ensuite ici.', packSettingsMissing: 'Installe le pack une première fois pour régler le jeu ici.', packSettingsDamaged: 'Un fichier de réglages est abîmé : {files}.', packSettingsRepair: 'Le remplacer',
     packSettingSaved: 'Enregistré.', packSettingFailed: 'Ce réglage n’a pas pu être enregistré.', packSettingAdvised: 'Conseillé pour ce PC', packSettingChoose: 'Choisir', packSettingUse: 'Prendre {name}', packSettingAdvice: 'Conseillé pour ce PC : {name}.', packSettingReset: 'Valeur d’origine', packSettingApply: 'Appliquer', packSettingSkinNow: 'Ton skin actuel', packSettingSkinHint: 'Pseudo ou lien https vers une image', packSettingSkinNext: 'Il sera mis à ta prochaine entrée sur le serveur.',
@@ -10,13 +11,13 @@ const translations = {
     
     nickname: 'Ton pseudo', nicknamePlaceholder: 'Pseudo Minecraft',
     microsoft: 'Connexion Microsoft', stop: 'Arrêter', 
-    settingsDescription: 'Ils restent sur cet ordinateur.', memoryTitle: 'Mémoire du jeu', memoryDescription: 'Ajoutes-en si le jeu saccade ou se ferme tout seul.',
+    memoryTitle: 'Mémoire du jeu', memoryDescription: 'Ajoutes-en si le jeu saccade ou se ferme tout seul.',
     megabytes: 'Mo', gigabytes: 'Go', memoryHint: 'Ton ordinateur dispose de {total} Go de mémoire.', memoryRecommended: 'Ce pack recommande {recommended} Go.',
     memoryReset: 'Laisser le launcher choisir', memoryAdjust: 'Régler la mémoire', memoryAlert: 'Mémoire',
     memoryShort: 'Ce pack recommande {recommended} Go pour le jeu, trop pour ton ordinateur, qui en a {total}. Le jeu utilisera {memory} Go. Ferme tes autres applications avant de jouer.',
     memoryTooHigh: 'Le jeu est réglé sur {memory} Go, trop pour ton ordinateur, qui en a {total}. Il risque de ralentir ou de se fermer. Reste à {safe} Go ou moins.',
     memoryLow: 'Le jeu est réglé sur {memory} Go, moins que les {automatic} Go conseillés sur ton ordinateur. Il risque de ralentir ou de se fermer.', argumentsTitle: 'Arguments JVM supplémentaires',
-    argumentsDescription: 'Ils s’ajoutent aux réglages de l’instance. La mémoire se règle ci-dessus.', save: 'Enregistrer', saved: 'Réglages enregistrés.',
+    argumentsDescription: 'Ils s’ajoutent aux réglages de l’instance.', saved: 'Réglages enregistrés.',
     filesTitle: 'Les fichiers de ton jeu', filesDescription: 'Mods, captures d’écran et mondes : tout est ici.', logs: 'Journal du jeu', 
     packTitle: 'Ton pack', checkPack: 'Chercher une mise à jour', installPack: 'Préparer le pack', updatePack: 'Mettre à jour',
     repairPack: 'Vérifier et réparer', prepared: 'Le pack est prêt à jouer.', releaseNotes: 'Nouveautés',
@@ -52,6 +53,7 @@ const translations = {
     genericError: 'Une erreur est survenue. Consulte le journal dans les réglages.', manifestError: 'Impossible de charger la version publiée. Vérifie ton connexion ou contacte la personne qui gère le pack.', missingInstance: 'Aucune instance configurée.', device: 'Ouvre {url} et saisis le code {code}.'
   },
   en: {
+    settingsGame: 'Game', settingsLauncher: 'Launcher', shortcutsTitle: 'Shortcuts', backupPage: 'Backup', filesPage: 'Files and log', advanced: 'Advanced',
     serverTitle: 'Server', shortcutDesktop: 'Desktop shortcut', shortcutDesktopHint: 'Opens the launcher from your desktop.', shortcutSteam: 'In Steam', shortcutSteamHint: 'With its cover, logo and icon. Restart Steam if the pictures are missing.', steamOpen: 'Close Steam to remove the game, or remove it from Steam.', steamFailed: 'Steam did not add the game. Close Steam, then try again.', shortcutMenu: 'In the applications menu', shortcutMenuHint: 'Lists the launcher with your other applications.', shortcutError: 'The shortcut could not be changed.',
     packSettingsRunning: 'Close the game to change these settings.', packSettingsFirst: 'Game settings', packSettingsFirstLaunch: 'Start the game once. Its graphics, volume, language and keys can then be changed here.', packSettingsMissing: 'Install the pack once to set up the game here.', packSettingsDamaged: 'A settings file is damaged: {files}.', packSettingsRepair: 'Replace it',
     packSettingSaved: 'Saved.', packSettingFailed: 'This setting could not be saved.', packSettingAdvised: 'Recommended for this PC', packSettingChoose: 'Choose', packSettingUse: 'Use {name}', packSettingAdvice: 'Recommended for this PC: {name}.', packSettingReset: 'Default', packSettingApply: 'Apply', packSettingSkinNow: 'Your current skin', packSettingSkinHint: 'Nickname or https link to a picture', packSettingSkinNext: 'It will be set the next time you join the server.',
@@ -60,13 +62,13 @@ const translations = {
     
     nickname: 'Your nickname', nicknamePlaceholder: 'Minecraft nickname',
     microsoft: 'Sign in with Microsoft', stop: 'Stop game', 
-    settingsDescription: 'They stay on this computer.', memoryTitle: 'Game memory', memoryDescription: 'Add some if the game stutters or closes on its own.',
+    memoryTitle: 'Game memory', memoryDescription: 'Add some if the game stutters or closes on its own.',
     megabytes: 'MB', gigabytes: 'GB', memoryHint: 'Your computer has {total} GB of memory.', memoryRecommended: 'This pack recommends {recommended} GB.',
     memoryReset: 'Let the launcher choose', memoryAdjust: 'Adjust memory', memoryAlert: 'Memory',
     memoryShort: 'This pack recommends {recommended} GB for the game, too much for your computer, which has {total}. The game will use {memory} GB. Close your other apps before playing.',
     memoryTooHigh: 'The game is set to {memory} GB, too much for your computer, which has {total}. It may slow down or close. Stay at {safe} GB or less.',
     memoryLow: 'The game is set to {memory} GB, less than the {automatic} GB advised on your computer. It may slow down or close.', argumentsTitle: 'Additional JVM arguments',
-    argumentsDescription: 'These are added to the instance settings. Adjust memory above.', save: 'Save settings', saved: 'Settings saved.',
+    argumentsDescription: 'These are added to the instance settings.', saved: 'Settings saved.',
     filesTitle: 'Your game files', filesDescription: 'Mods, screenshots and saves: everything is here.', logs: 'Game log', 
     packTitle: 'Your pack', checkPack: 'Check for updates', installPack: 'Prepare pack', updatePack: 'Update pack',
     repairPack: 'Check and repair', prepared: 'The pack is ready to play.', releaseNotes: 'What’s new',
@@ -116,7 +118,6 @@ let progressEvent;
 let statusKey = 'ready';
 let statusVariables = {};
 let statusError = false;
-let saved = false;
 let packStatus = { installed: null, latest: null };
 let checkingPack = false;
 let logCopyStatus = '';
@@ -259,7 +260,7 @@ function setLanguage(value) {
   document.querySelectorAll('[data-i18n-placeholder]').forEach(node => { node.placeholder = t(node.dataset.i18nPlaceholder); });
   el('language-fr').setAttribute('aria-pressed', String(value === 'fr')); el('language-en').setAttribute('aria-pressed', String(value === 'en'));
   el('window-maximize').title = t(maximized ? 'restore' : 'maximize'); el('window-maximize').setAttribute('aria-label', el('window-maximize').title);
-  if (saved) el('settings-status').textContent = t('saved');
+  settingsNote(settingsStatus.key, settingsStatus.error);
   renderPackSettings();
   el('log-copy-status').textContent = logCopyStatus ? t(logCopyStatus) : '';
   if (progressEvent && busy) renderProgress(progressEvent); else status(statusKey, statusVariables, statusError);
@@ -300,11 +301,11 @@ function tab(name) {
 }
 el('home-tab').onclick = () => tab('home');
 el('progress-tab').onclick = el('home-progress-open').onclick = () => { tab('progress'); void renderBook(); void refreshProgress(); };
-el('settings-tab').onclick = () => { tab('settings'); void refreshPackSettings(); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
+el('settings-tab').onclick = () => { openSettings(); void refreshPackSettings(); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
 function renderCloud() {
   el('share-game-logs').hidden = !cloudSettings?.available;
   if (cloudSettings) el('share-logs').checked = cloudSettings.shareLogs;
-  el('cloud-backup').hidden = !cloudSettings?.backupEnabled;
+  renderSettingsMenu();
   el('backup-enable').hidden = !!cloudSettings?.backupActive;
   el('backup-copy').hidden = !cloudSettings?.backupActive;
   el('backup-enable').disabled = busy || cloudBusy;
@@ -360,16 +361,17 @@ api.onCloudIssue(() => { backupWarning = true; renderCloud(); });
 function chooseMemory() { automaticMemory = false; updateMemory(); }
 el('ram').oninput = chooseMemory;
 el('ram-range').oninput = () => { el('ram').value = el('ram-range').value; chooseMemory(); };
-el('memory-reset').onclick = () => { automaticMemory = true; setMemoryPlan(settings.memory); };
-el('memory-adjust').onclick = () => { tab('settings'); el('ram').focus(); };
-el('settings-form').onsubmit = event => { event.preventDefault(); action(async () => { await api.saveSettings(values()); saved = true; el('settings-status').textContent = t('saved'); }); };
+el('memory-reset').onclick = () => { automaticMemory = true; setMemoryPlan(settings.memory); void saveLauncherSettings(); };
+for (const id of ['ram', 'ram-range', 'jvm-args']) el(id).onchange = () => void saveLauncherSettings();
+el('memory-adjust').onclick = () => { openSettings('memory'); el('ram').focus(); };
+el('settings-form').onsubmit = event => { event.preventDefault(); void saveLauncherSettings(); };
 let shortcuts = [];
 let shortcutBusy = '';
 const SHORTCUT_TEXT = { desktop: 'shortcutDesktop', menu: 'shortcutMenu', steam: 'shortcutSteam' };
 function renderShortcuts() {
   el('shortcuts').replaceChildren(...shortcuts.map(({ kind, enabled }) => {
     const card = document.createElement('label');
-    card.className = 'setting-card switch-row';
+    card.className = 'pack-setting switch-row';
     const text = document.createElement('span');
     const title = document.createElement('strong'); title.textContent = t(SHORTCUT_TEXT[kind]);
     const hint = document.createElement('small'); hint.textContent = t(SHORTCUT_TEXT[kind] + 'Hint');
@@ -394,12 +396,10 @@ function renderShortcuts() {
     return card;
   }));
 }
-async function refreshShortcuts() { shortcuts = await api.getShortcuts(); renderShortcuts(); }
+async function refreshShortcuts() { shortcuts = await api.getShortcuts(); renderShortcuts(); renderSettingsMenu(); }
 el('open-folder').onclick = () => action(() => api.openGameDirectory());
 el('troubleshoot').onclick = () => {
-  tab('settings');
-  el('logs-card').open = true;
-  el('logs-card').scrollIntoView({ block: 'nearest' });
+  openSettings('files');
 };
 el('copy-log').onclick = () => action(async () => {
   logCopyStatus = await api.copyDiagnostics() ? 'logCopied' : 'logEmpty';
@@ -447,7 +447,7 @@ el('microsoft').onclick = () => action(async () => {
 });
 el('play').onclick = () => action(async () => {
   if (config.auth.offline && !/^[a-zA-Z0-9_]{3,16}$/.test(el('username').value.trim())) { status('nicknameError', {}, true); return; }
-  if (!Number.isInteger(values().ramMb) || values().ramMb < 1024 || values().ramMb > settings.maximumMemoryMb) { tab(true); status('memoryError', {}, true); return; }
+  if (!validMemory()) { openSettings('memory'); settingsNote('memoryError', true); return; }
   beginWork();
   try {
     if (config.auth.offline) { const name = el('username').value.trim(); await api.loginOffline(name); localStorage.setItem('packpanel_username', name); }
@@ -505,7 +505,7 @@ action(async () => {
 /* Gamepad, for the Steam Deck: stick or cross to move, A to press, B to go back, L1 and R1 to change page. */
 const pressed = new Set();
 let nextMove = 0;
-const reachable = () => [...document.querySelectorAll('button, a[href], input, textarea, summary')]
+const reachable = () => [...document.querySelectorAll('button, a[href], input, select, textarea, summary')]
   .filter(node => !node.disabled && node.checkVisibility() && !node.closest('.titlebar .language-switch, .window-controls'));
 function moveFocus(x, y) {
   const current = document.activeElement;
@@ -517,7 +517,7 @@ function moveFocus(x, y) {
   let best, score = Infinity;
   for (const node of nodes) {
     // Up and down stay in the menu or in the page: left and right go from one to the other.
-    if (node === current || (y && !node.closest('nav') !== !current.closest('nav'))) continue;
+    if (node === current || (y && node.closest('nav') !== current.closest('nav'))) continue;
     const to = node.getBoundingClientRect();
     const ahead = x ? (to.x + to.width / 2 - from.x - from.width / 2) * x : (to.y + to.height / 2 - from.y - from.height / 2) * y;
     if (ahead <= 4) continue;
@@ -558,7 +558,7 @@ function readGamepads(now) {
   nextMove = now + (nextMove ? 160 : 380);
   document.body.dataset.pad = 'true';
   const range = document.activeElement;
-  if (x && range.type === 'range') { range.valueAsNumber += x * 512; range.dispatchEvent(new Event('input')); }
+  if (x && range.type === 'range') { range.valueAsNumber += x * (range.id === 'ram-range' ? 512 : Number(range.step)); range.dispatchEvent(new Event('input')); range.dispatchEvent(new Event('change')); }
   else if (x) moveFocus(x, 0); else moveFocus(0, y);
 }
 window.addEventListener('gamepadconnected', () => requestAnimationFrame(readGamepads), { once: true });

@@ -174,10 +174,12 @@ function settingRow(one) {
   if (one.text) words.append(make('small', '', say(one.text)));
   const twin = one.type === 'key' && everySetting().find(other => other.type === 'key' && other.id !== one.id && other.value === one.value);
   if (twin) words.append(make('small', 'error', t('packSettingShared', { name: say(twin.title) })));
-  if (settingNote.id === one.id) { const note = make('small', settingNote.error ? 'error' : 'done', t(settingNote.text)); note.setAttribute('role', 'status'); words.append(note); }
+  if (settingNote.id === one.id) { const note = make('small', settingNote.error ? 'error' : 'done', t(settingNote.text)); note.setAttribute('role', 'status'); if (settingNote.error) words.append(note); else words.firstChild.append(note); }
   row.append(words);
   if (one.changed && one.type !== 'skin' && !packSettings.running && (one.type !== 'choice' || one.choices.some(choice => choice.value === one.default))) {
-    const back = make('button', 'text-action', t('packSettingReset'));
+    const back = make('button', 'reset');
+    back.innerHTML = '<svg aria-hidden="true"><use href="#i-reset"/></svg>';
+    back.title = t('packSettingReset');
     back.type = 'button';
     back.setAttribute('aria-label', `${t('packSettingReset')}, ${say(one.title)}`);
     back.onclick = () => saveSetting(one, one.default);
@@ -188,30 +190,35 @@ function settingRow(one) {
 }
 function renderPackSettings() {
   const root = el('pack-settings'), held = document.activeElement?.closest?.('[data-setting]')?.dataset.setting;
-  root.replaceChildren();
-  if (packSettings.state === 'ready') {
-    const note = packSettings.running ? t('packSettingsRunning') : packSettings.damaged.length ? t('packSettingsDamaged', { files: packSettings.damaged.join(', ') }) : '';
-    if (note) {
-      const card = make('div', 'setting-card pack-settings-note', note);
-      if (!packSettings.running) {
-        const repair = make('button', 'secondary', t('packSettingsRepair'));
-        repair.type = 'button';
-        repair.onclick = () => action(async () => { await api.repairPackSettings(); await refreshPackSettings(); });
-        card.append(repair);
-      }
-      root.append(card);
+  const page = (id, title, ...content) => {
+    const section = make('section', 'settings-page'), header = make('header');
+    section.dataset.page = 'game:' + id;
+    header.append(make('h1', '', title));
+    section.append(header, ...content);
+    return section;
+  };
+  const card = (...content) => { const box = make('div', 'setting-card'); box.append(...content); return box; };
+  const note = () => {
+    const text = packSettings.running ? t('packSettingsRunning') : packSettings.damaged.length ? t('packSettingsDamaged', { files: packSettings.damaged.join(', ') }) : '';
+    if (!text) return [];
+    const box = make('div', 'setting-card pack-settings-note', text);
+    if (!packSettings.running) {
+      const repair = make('button', 'secondary', t('packSettingsRepair'));
+      repair.type = 'button';
+      repair.onclick = () => action(async () => { await api.repairPackSettings(); await refreshPackSettings(); });
+      box.append(repair);
     }
-    for (const section of packSettings.sections) {
-      const card = make('section', 'setting-card');
-      card.append(make('h2', 'setting-label', say(section.title)), ...section.settings.map(settingRow));
-      root.append(card);
-    }
-    if (held) root.querySelector(`[data-setting="${CSS.escape(held)}"] :is(.selected, input, select, .key-cap)`)?.focus();
-  } else if (packSettings.state === 'first-launch') {
-    const card = make('section', 'setting-card');
-    card.append(make('h2', 'setting-label', t('packSettingsFirst')), make('p', 'hint', t(packSettings.installed ? 'packSettingsFirstLaunch' : 'packSettingsMissing')));
-    root.append(card);
-  }
+    return [box];
+  };
+  if (packSettings.state === 'ready') root.replaceChildren(...packSettings.sections.map(section => {
+    const rows = card(...section.settings.map(settingRow));
+    if (section.settings.every(one => one.type === 'key')) rows.classList.add('keys');
+    return page(section.id, say(section.title), ...note(), rows);
+  }));
+  else if (packSettings.state === 'first-launch') root.replaceChildren(page('first', t('packSettingsFirst'), card(make('p', '', t(packSettings.installed ? 'packSettingsFirstLaunch' : 'packSettingsMissing')))));
+  else root.replaceChildren();
+  renderSettingsMenu();
+  if (held) root.querySelector(`[data-setting="${CSS.escape(held)}"] :is(.selected, input, select, .key-cap)`)?.focus();
   // Asked once, until the player or the game has chosen.
   const open = !packSettings.running && everySetting().find(one => one.advised && one.value === one.default && !one.choices.some(choice => choice.value === one.value));
   el('home-setting').hidden = !open;
@@ -221,6 +228,6 @@ function renderPackSettings() {
     el('home-setting-text').textContent = t('packSettingAdvice', { name });
     el('home-setting-use').textContent = t('packSettingUse', { name });
     el('home-setting-use').onclick = () => saveSetting(open, open.advised);
-    el('home-setting-choose').onclick = () => { tab('settings'); el('pack-settings').querySelector(`[data-setting="${CSS.escape(open.id)}"] button`)?.focus(); };
+    el('home-setting-choose').onclick = () => { openSettings('game:' + packSettings.sections.find(section => section.settings.includes(open)).id); el('pack-settings').querySelector(`[data-setting="${CSS.escape(open.id)}"] button`)?.focus(); };
   }
 }

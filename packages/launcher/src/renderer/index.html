@@ -17,6 +17,15 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Zm5 5.5h.01m2.99 0h.01m2.99 0h.01"/></symbol>
     <symbol id="i-progress" viewBox="0 0 24 24"><path d="M5 21V4m0 1h12l-2.5 4L17 13H5"/></symbol>
+    <symbol id="i-graphics" viewBox="0 0 24 24"><path d="M3 5h18v12H3V5Zm6 16h6m-3-4v4"/></symbol>
+    <symbol id="i-shaders" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.600 6.400 19 5"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.500-.5a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/></symbol>
+    <symbol id="i-interface" viewBox="0 0 24 24"><path d="M4 4h16v16H4V4Zm0 5h16M9 9v11"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24"><path d="M3 6h18v12H3V6Zm4 4h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8"/></symbol>
+    <symbol id="i-skin" viewBox="0 0 24 24"><path d="M8 3h8v7H8V3Zm-3 18v-8h14v8"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 24 24"><path d="M3 7h18v9H3V7Zm4 3v3m5-3v3m5-3v3M6 16v3m4-3v3m4-3v3m4-3v3"/></symbol>
+    <symbol id="i-backup" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6l-7-3Zm-3 9 2 2 4-4"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5v5h5M4.600 10A8 8 0 1 1 4 13"/></symbol>
     <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
   </defs></svg>
   <div class="backdrop" aria-hidden="true"><div id="custom-background" class="custom-background" hidden></div></div>
@@ -104,48 +113,61 @@
         <div id="progress-list"></div>
       </section>
       <section id="settings-panel" hidden>
-        <div class="page-heading"><h1 data-i18n="settings">Paramètres</h1><p data-i18n="settingsDescription">Les bons réglages, pour votre façon de jouer.</p></div>
-        <div id="pack-settings"></div>
-        <form id="settings-form">
-          <div class="setting-card memory-card">
-            <div class="setting-title"><div><h2 data-i18n="memoryTitle">Mémoire du jeu</h2><p data-i18n="memoryDescription">Donnez à votre monde la place dont il a besoin.</p></div><span class="memory-value" id="memory-value">4 <small>Go</small></span></div>
-            <div class="memory-controls"><input id="ram-range" type="range" min="1024" max="65536" step="256" value="4096" data-i18n-title="memoryTitle"><div class="memory-input"><input id="ram" type="number" min="1024" max="65536" step="1" value="4096" required><label for="ram" data-i18n="megabytes">Mo</label></div></div>
-            <p class="hint" id="memory-hint"></p>
-            <p class="memory-warning" id="memory-warning" role="status" hidden></p>
-            <button id="memory-reset" class="text-action" type="button" data-i18n="memoryReset" hidden>Laisser le launcher choisir</button>
-          </div>
-          <div class="setting-card"><label for="jvm-args" class="setting-label" data-i18n="argumentsTitle">Arguments JVM supplémentaires</label><p class="hint" data-i18n="argumentsDescription">Ils s’ajoutent aux réglages de l’instance. La mémoire se règle ci-dessus.</p><textarea id="jvm-args" rows="2" maxlength="8192" placeholder="-Dfile.encoding=UTF-8" spellcheck="false"></textarea></div>
-          <div class="settings-actions"><span id="settings-status" role="status"></span><button id="save-settings" type="submit"><svg><use href="#i-check"/></svg><span data-i18n="save">Enregistrer</span></button></div>
-        </form>
-        <section id="cloud-backup" class="setting-card" aria-labelledby="backup-heading" hidden>
-          <h2 id="backup-heading" class="setting-label" data-i18n="backupTitle">Sauvegarde des options Minecraft</h2>
-          <p class="hint" data-i18n="backupDescription">Vos options sont chiffrées et sauvegardées à la fermeture du jeu. Gardez votre clé pour les retrouver sur un autre poste.</p>
-          <div class="log-actions">
-            <button id="backup-enable" type="button" class="secondary" data-i18n="backupEnable">Activer la sauvegarde</button>
-            <button id="backup-copy" type="button" class="secondary" data-i18n="backupCopy" hidden>Copier ma clé</button>
-          </div>
-          <form id="backup-restore">
-            <label for="backup-key" class="hint" data-i18n="backupRestoreHint">La clé restaure la sauvegarde et remplace les options locales au prochain lancement.</label>
-            <div class="log-actions">
-              <input id="backup-key" type="password" maxlength="100" autocomplete="off" required>
-              <button type="submit" class="secondary" data-i18n="backupRestore">Utiliser cette clé</button>
+        <nav id="settings-menu" class="settings-menu" data-i18n-title="settings"></nav>
+        <div class="settings-pages">
+          <div id="pack-settings"></div>
+          <form id="settings-form" class="settings-page" data-page="memory" hidden>
+            <header><h1 data-i18n="memoryTitle">Mémoire du jeu</h1><p data-i18n="memoryDescription">Donnez à votre monde la place dont il a besoin.</p></header>
+            <div class="setting-card">
+              <div class="setting-title"><span class="memory-value" id="memory-value">4 <small>Go</small></span><button id="memory-reset" class="text-action" type="button" data-i18n="memoryReset" hidden>Laisser le launcher choisir</button></div>
+              <div class="memory-controls"><input id="ram-range" type="range" min="1024" max="65536" step="256" value="4096" data-i18n-title="memoryTitle"><div class="memory-input"><input id="ram" type="number" min="1024" max="65536" step="1" value="4096" required><label for="ram" data-i18n="megabytes">Mo</label></div></div>
+              <p class="hint" id="memory-hint"></p>
+              <p class="memory-warning" id="memory-warning" role="status" hidden></p>
             </div>
+            <details class="setting-card advanced">
+              <summary><span data-i18n="advanced">Avancé</span><span class="summary-plus">+</span></summary>
+              <label for="jvm-args" class="setting-label" data-i18n="argumentsTitle">Arguments JVM supplémentaires</label><p class="hint" data-i18n="argumentsDescription">Ils s’ajoutent aux réglages de l’instance.</p>
+              <textarea id="jvm-args" rows="2" maxlength="8192" placeholder="-Dfile.encoding=UTF-8" spellcheck="false"></textarea>
+            </details>
+            <p id="settings-status" role="status"></p>
           </form>
-          <p id="backup-status" class="hint" role="status"></p>
-        </section>
-        <div id="shortcuts"></div>
-        <button id="open-folder" class="folder-card" type="button"><span class="folder-icon"><svg><use href="#i-folder"/></svg></span><span><strong data-i18n="filesTitle">Les fichiers de votre jeu</strong><small data-i18n="filesDescription">Mods, captures d’écran et sauvegardes : tout est ici.</small></span><svg class="folder-arrow"><use href="#i-arrow"/></svg></button>
-        <details class="logs-card" id="logs-card">
-          <summary><svg><use href="#i-terminal"/></svg><span data-i18n="logs">Journal du jeu</span><span class="summary-plus">+</span></summary>
-          <div class="log-actions"><button type="button" id="copy-log" class="text-action" data-i18n="copyLog">Copier le diagnostic</button><span id="log-copy-status" role="status"></span></div>
-          <p class="hint" data-i18n="logPrivacy">Relisez le journal avant de le transmettre. Il peut contenir des messages de jeu.</p>
-          <pre id="logs"></pre>
-        </details>
+          <section class="settings-page" data-page="shortcuts" hidden>
+            <header><h1 data-i18n="shortcutsTitle">Raccourcis</h1></header>
+            <div id="shortcuts" class="setting-card"></div>
+          </section>
+          <section id="cloud-backup" class="settings-page" data-page="backup" hidden>
+            <header><h1 data-i18n="backupTitle">Sauvegarde des options Minecraft</h1><p data-i18n="backupDescription">Vos options sont chiffrées et sauvegardées à la fermeture du jeu. Gardez votre clé pour les retrouver sur un autre poste.</p></header>
+            <div class="setting-card">
+              <div class="log-actions">
+                <button id="backup-enable" type="button" class="secondary" data-i18n="backupEnable">Activer la sauvegarde</button>
+                <button id="backup-copy" type="button" class="secondary" data-i18n="backupCopy" hidden>Copier ma clé</button>
+              </div>
+              <form id="backup-restore">
+                <label for="backup-key" class="hint" data-i18n="backupRestoreHint">La clé restaure la sauvegarde et remplace les options locales au prochain lancement.</label>
+                <div class="log-actions">
+                  <input id="backup-key" type="password" maxlength="100" autocomplete="off" required>
+                  <button type="submit" class="secondary" data-i18n="backupRestore">Utiliser cette clé</button>
+                </div>
+              </form>
+              <p id="backup-status" class="hint" role="status"></p>
+            </div>
+          </section>
+          <section class="settings-page" data-page="files" hidden>
+            <header><h1 data-i18n="filesPage">Fichiers et journal</h1></header>
+            <button id="open-folder" class="folder-card" type="button"><span class="folder-icon"><svg><use href="#i-folder"/></svg></span><span><strong data-i18n="filesTitle">Les fichiers de votre jeu</strong><small data-i18n="filesDescription">Mods, captures d’écran et sauvegardes : tout est ici.</small></span><svg class="folder-arrow"><use href="#i-arrow"/></svg></button>
+            <div class="setting-card" id="logs-card">
+              <div class="setting-title"><h2 data-i18n="logs">Journal du jeu</h2><span class="log-copy"><span id="log-copy-status" role="status"></span><button type="button" id="copy-log" class="text-action" data-i18n="copyLog">Copier le diagnostic</button></span></div>
+              <p class="hint" data-i18n="logPrivacy">Relisez le journal avant de le transmettre. Il peut contenir des messages de jeu.</p>
+              <pre id="logs"></pre>
+            </div>
+          </section>
+        </div>
       </section>
     </main>
   </div>
   <script src="progress.js"></script>
   <script src="pack-settings.js"></script>
+  <script src="settings.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 3.3.0 — 2026-12-29
+
+- Rebuilt the launcher's **Settings**: a menu of subjects instead of one long list, one subject at a time, with the keys on two columns.
+- Memory and arguments are saved as soon as they change.
+- Fixed the gamepad on sliders, and the page shown when the memory amount is not valid.
+
 ## 3.2.0 — 2026-12-29
 
 - Added **integrations**: a game server reports the progress of its players, and the launcher draws their quest book like the game does, without starting it. See [Integrations](docs/INTEGRATIONS.md).
