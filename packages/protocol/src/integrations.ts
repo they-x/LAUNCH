@@ -26,6 +26,8 @@ export const ProgressCatalogSchema = z.object({
   title: IntegrationTextSchema,
   /** One PNG or WebP picture holding every icon in squares of the same size. */
   icons: z.object({ part: PartHashSchema, size: z.number().int().min(8).max(256), columns: z.number().int().min(1).max(512) }).optional(),
+  /** Parts shown by some steps, public like the icons. */
+  pictures: z.array(PartHashSchema).max(500).optional(),
   groups: z.array(z.object({
     id, title: IntegrationTextSchema, section: IntegrationTextSchema.optional(), total: count, icon: icon.optional(),
     /** The map of the group, a part sent separately. */
@@ -40,6 +42,8 @@ export const ProgressPageSchema = z.object({
   protocol: z.literal(INTEGRATION_PROTOCOL),
   steps: z.array(z.object({
     id, title: IntegrationTextSchema, subtitle: IntegrationTextSchema.optional(), text: z.array(translated(2000)).max(60).default([]),
+    /** One of the pictures of the catalog, shown above the text. */
+    picture: PartHashSchema.optional(),
     icon: icon.optional(), x: place, y: place, size: z.number().positive().max(50).default(1), shape: z.enum(STEP_SHAPES).default('circle').catch('circle'),
     tasks: z.array(z.object({ title: IntegrationTextSchema, icon: icon.optional() })).max(60).default([]),
     /** Steps to finish first, in any group. */
