@@ -8,6 +8,7 @@
     ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
     "./launcher-update": { "types": "./dist/launcher-update.d.ts", "default": "./dist/launcher-update.js" },
     "./integrations": { "types": "./dist/integrations.d.ts", "default": "./dist/integrations.js" },
+    "./pack-settings": { "types": "./dist/pack-settings.d.ts", "default": "./dist/pack-settings.js" },
     "./package.json": "./package.json"
   },
   "scripts": {

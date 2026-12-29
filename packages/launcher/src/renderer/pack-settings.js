@@ -1,0 +1,181 @@
+/* Game settings described by the pack, changed before playing: see docs/PACK-SETTINGS.md. */
+let packSettings = { state: 'absent', damaged: [], sections: [], running: false, installed: false };
+let settingNote = {};
+const isSwitch = one => one.type === 'choice' && one.choices.length === 2 && ['true', 'false'].every(value => one.choices.some(choice => choice.value === value));
+const everySetting = () => packSettings.sections.flatMap(section => section.settings);
+
+/** Positions on the keyboard, as Minecraft names them. */
+const KEY_NAMES = {
+  Space: 'space', Tab: 'tab', Enter: 'enter', Backspace: 'backspace', Delete: 'delete', Insert: 'insert', Home: 'home', End: 'end', PageUp: 'page.up', PageDown: 'page.down', CapsLock: 'caps.lock',
+  ShiftLeft: 'left.shift', ShiftRight: 'right.shift', ControlLeft: 'left.control', ControlRight: 'right.control', AltLeft: 'left.alt', AltRight: 'right.alt',
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Minus: 'minus', Equal: 'equal', BracketLeft: 'left.bracket', BracketRight: 'right.bracket', Backslash: 'backslash',
+  Semicolon: 'semicolon', Quote: 'apostrophe', Backquote: 'grave.accent', Comma: 'comma', Period: 'period', Slash: 'slash', IntlBackslash: 'world.1',
+  NumpadAdd: 'keypad.add', NumpadSubtract: 'keypad.subtract', NumpadMultiply: 'keypad.multiply', NumpadDivide: 'keypad.divide', NumpadDecimal: 'keypad.decimal', NumpadEnter: 'keypad.enter'
+};
+for (let i = 0; i < 26; i++) KEY_NAMES['Key' + String.fromCharCode(65 + i)] = String.fromCharCode(97 + i);
+for (let i = 0; i < 10; i++) { KEY_NAMES['Digit' + i] = String(i); KEY_NAMES['Numpad' + i] = 'keypad.' + i; }
+for (let i = 1; i < 25; i++) KEY_NAMES['F' + i] = 'f' + i;
+const KEY_CODES = Object.fromEntries(Object.entries(KEY_NAMES).map(([code, name]) => [name, code]));
+const KEY_WORDS = {
+  en: { space: 'Space', 'left.shift': 'Left Shift', 'right.shift': 'Right Shift', 'left.control': 'Left Ctrl', 'right.control': 'Right Ctrl', 'left.alt': 'Left Alt', 'right.alt': 'Right Alt', tab: 'Tab', enter: 'Enter' },
+  fr: { space: 'Espace', 'left.shift': 'Maj gauche', 'right.shift': 'Maj droite', 'left.control': 'Ctrl gauche', 'right.control': 'Ctrl droite', 'left.alt': 'Alt gauche', 'right.alt': 'Alt Gr', tab: 'Tab', enter: 'Entrée', up: 'Haut', down: 'Bas', left: 'Gauche', right: 'Droite', delete: 'Suppr' }
+};
+/** Letters printed on this keyboard: the position of W reads Z in France. */
+let layout = new Map();
+navigator.keyboard?.getLayoutMap?.().then(map => { layout = map; renderPackSettings(); }).catch(() => {});
+function keyLabel(value) {
+  const [, kind, name] = value.match(/^key\.(keyboard|mouse)\.([^:]+)/) ?? [];
+  if (kind === 'mouse') return { left: t('mouseLeft'), right: t('mouseRight'), middle: t('mouseMiddle') }[name] ?? t('mouseOther', { number: name });
+  if (!name || name === 'unknown') return '—';
+  const printed = layout.get(KEY_CODES[name]);
+  return printed?.trim() ? printed.trim().toUpperCase() : KEY_WORDS[language]?.[name] ?? name.replaceAll('.', ' ').toUpperCase();
+}
+
+async function refreshPackSettings() {
+  try { packSettings = await api.getPackSettings(); }
+  catch (error) { log(error.message); }
+  renderPackSettings();
+}
+async function saveSetting(one, value) {
+  try {
+    await api.setPackSetting(one.id, value);
+    settingNote = { id: one.id, text: 'packSettingSaved' };
+  } catch (error) {
+    log(error.message);
+    settingNote = { id: one.id, text: 'packSettingFailed', error: true };
+  }
+  await refreshPackSettings();
+}
+
+function choiceControl(one) {
+  const group = make('div', one.images ? 'choice-cards' : 'choices');
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', say(one.title));
+  for (const choice of one.choices) {
+    const button = make('button', choice.value === one.value ? 'selected' : '');
+    button.type = 'button';
+    button.disabled = packSettings.running;
+    button.setAttribute('role', 'radio');
+    button.setAttribute('aria-checked', String(choice.value === one.value));
+    if (one.images?.[choice.value]) { const image = make('img'); image.src = one.images[choice.value]; image.alt = ''; button.append(image); }
+    button.append(make('strong', '', say(choice.title)));
+    if (choice.text) button.append(make('small', '', say(choice.text)));
+    if (choice.value === one.advised) button.append(make('small', 'advised', t('packSettingAdvised')));
+    button.onclick = () => saveSetting(one, choice.value);
+    group.append(button);
+  }
+  return group;
+}
+function selectControl(one) {
+  const list = make('select');
+  list.disabled = packSettings.running;
+  list.setAttribute('aria-label', say(one.title));
+  if (!one.choices.some(choice => choice.value === one.value)) list.append(new Option(one.value, one.value));
+  for (const choice of one.choices) list.append(new Option(say(choice.title), choice.value));
+  list.value = one.value;
+  list.onchange = () => saveSetting(one, list.value);
+  return list;
+}
+function switchControl(one) {
+  const box = make('input');
+  box.type = 'checkbox';
+  box.setAttribute('role', 'switch');
+  box.setAttribute('aria-label', say(one.title));
+  box.checked = one.value === 'true';
+  box.disabled = packSettings.running;
+  box.onchange = () => saveSetting(one, String(box.checked));
+  return box;
+}
+function rangeControl(one) {
+  const line = make('span', 'range-control'), slider = make('input'), shown = make('output');
+  const label = value => one.labels?.[value] ? say(one.labels[value]) : one.unit === '%' ? Math.round(value * 100) + ' %' : value;
+  slider.type = 'range';
+  Object.assign(slider, { min: one.min, max: one.max, step: one.step });
+  slider.value = one.value;
+  slider.disabled = packSettings.running;
+  slider.setAttribute('aria-label', say(one.title));
+  shown.textContent = label(one.value);
+  slider.oninput = () => { shown.textContent = label(slider.value); };
+  slider.onchange = () => saveSetting(one, slider.value);
+  line.append(slider, shown);
+  return line;
+}
+function keyControl(one) {
+  const button = make('button', 'key-cap', keyLabel(one.value));
+  button.type = 'button';
+  button.disabled = packSettings.running;
+  button.setAttribute('aria-label', `${say(one.title)}, ${keyLabel(one.value)}`);
+  button.onclick = () => {
+    button.textContent = t('packSettingPress');
+    const stop = new AbortController(), options = { capture: true, signal: stop.signal };
+    const end = value => { stop.abort(); if (value) void saveSetting(one, value); else renderPackSettings(); };
+    window.addEventListener('keydown', event => {
+      event.preventDefault(); event.stopPropagation();
+      if (event.code === 'Escape') end();
+      else if (KEY_NAMES[event.code]) end('key.keyboard.' + KEY_NAMES[event.code]);
+    }, options);
+    window.addEventListener('mousedown', event => {
+      event.preventDefault(); event.stopPropagation();
+      // The click that follows must not open the capture again.
+      window.addEventListener('click', click => { click.preventDefault(); click.stopPropagation(); }, { capture: true, once: true });
+      setTimeout(() => end('key.mouse.' + (['left', 'middle', 'right'][event.button] ?? event.button + 1)));
+    }, options);
+    window.addEventListener('blur', () => end(), options);
+  };
+  return button;
+}
+
+function settingRow(one) {
+  const wide = one.type === 'choice' && !isSwitch(one) && (one.images || one.choices.length <= 5), row = make('div', wide ? 'pack-setting wide' : 'pack-setting'), words = make('span', 'pack-setting-text');
+  row.dataset.setting = one.id;
+  words.append(make('strong', '', say(one.title)));
+  if (one.text) words.append(make('small', '', say(one.text)));
+  const twin = one.type === 'key' && everySetting().find(other => other.type === 'key' && other.id !== one.id && other.value === one.value);
+  if (twin) words.append(make('small', 'error', t('packSettingShared', { name: say(twin.title) })));
+  if (settingNote.id === one.id) { const note = make('small', settingNote.error ? 'error' : 'done', t(settingNote.text)); note.setAttribute('role', 'status'); words.append(note); }
+  row.append(words);
+  if (one.changed && !packSettings.running && (one.type !== 'choice' || one.choices.some(choice => choice.value === one.default))) {
+    const back = make('button', 'text-action', t('packSettingReset'));
+    back.type = 'button';
+    back.setAttribute('aria-label', `${t('packSettingReset')}, ${say(one.title)}`);
+    back.onclick = () => saveSetting(one, one.default);
+    row.append(back);
+  }
+  row.append(one.type === 'range' ? rangeControl(one) : one.type === 'key' ? keyControl(one) : isSwitch(one) ? switchControl(one) : wide ? choiceControl(one) : selectControl(one));
+  return row;
+}
+function renderPackSettings() {
+  const root = el('pack-settings'), held = document.activeElement?.closest?.('[data-setting]')?.dataset.setting;
+  root.replaceChildren();
+  // A pack that describes nothing leaves the launcher as it was.
+  if (packSettings.state === 'ready') {
+    const note = packSettings.running ? t('packSettingsRunning') : packSettings.damaged.length ? t('packSettingsDamaged', { files: packSettings.damaged.join(', ') }) : '';
+    if (note) {
+      const card = make('div', 'setting-card pack-settings-note', note);
+      if (!packSettings.running) {
+        const repair = make('button', 'secondary', t('packSettingsRepair'));
+        repair.type = 'button';
+        repair.onclick = () => action(async () => { await api.repairPackSettings(); await refreshPackSettings(); });
+        card.append(repair);
+      }
+      root.append(card);
+    }
+    for (const section of packSettings.sections) {
+      const card = make('section', 'setting-card');
+      card.append(make('h2', 'setting-label', say(section.title)), ...section.settings.map(settingRow));
+      root.append(card);
+    }
+    if (held) root.querySelector(`[data-setting="${CSS.escape(held)}"] :is(.selected, input, select, .key-cap)`)?.focus();
+  }
+  // Asked once, until the player or the game has chosen.
+  const open = !packSettings.running && everySetting().find(one => one.advised && one.value === one.default && !one.choices.some(choice => choice.value === one.value));
+  el('home-setting').hidden = !open;
+  if (open) {
+    const name = say(open.choices.find(choice => choice.value === open.advised).title);
+    el('home-setting-title').textContent = say(open.title);
+    el('home-setting-text').textContent = t('packSettingAdvice', { name });
+    el('home-setting-use').textContent = t('packSettingUse', { name });
+    el('home-setting-use').onclick = () => saveSetting(open, open.advised);
+    el('home-setting-choose').onclick = () => { tab('settings'); el('pack-settings').querySelector(`[data-setting="${CSS.escape(open.id)}"] button`)?.focus(); };
+  }
+}

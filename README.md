@@ -81,7 +81,7 @@ Local accounts work out of the box. For single sign-on, [register LAUNCH in CONN
 
 ## Documentation
 
-[Operator guide](docs/OPERATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Integrations](docs/INTEGRATIONS.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Development and tests](CONTRIBUTING.md)
+[Operator guide](docs/OPERATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [Integrations](docs/INTEGRATIONS.md) · [Pack settings](docs/PACK-SETTINGS.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [Development and tests](CONTRIBUTING.md)
 
 Upgrading from PackPanel? Read the [migration notes](docs/OPERATIONS.md#upgrading-from-packpanel-2) first. Existing installations still use names such as `packpanel.json`, `@packpanel` and `PACKPANEL_*`.
 

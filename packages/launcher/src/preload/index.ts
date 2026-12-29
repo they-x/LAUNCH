@@ -3,6 +3,7 @@ import { AuthProfile, EngineProgressEvent, LauncherConfigV2 } from '@packpanel/p
 import type { ProgressPage } from '@packpanel/protocol/integrations';
 import type { IntegrationsView } from '../main/integrations';
 import type { MemoryPlan } from '../main/memory';
+import type { PackSettingsView } from '../main/pack-settings';
 import type { PackStatus, PackSummary } from '../main/player-state';
 import type { Shortcut } from '../main/desktop-integration';
 import type { LauncherUpdateState } from '../main/launcher-updater';
@@ -27,6 +28,9 @@ export interface PackPanelApi {
   prepareInstance: () => Promise<void>;
   getIntegrations: () => Promise<IntegrationsView>;
   getIntegrationPage: (key: string, part: string) => Promise<ProgressPage | null>;
+  getPackSettings: () => Promise<PackSettingsView & { running: boolean; installed: boolean }>;
+  setPackSetting: (id: string, value: string) => Promise<void>;
+  repairPackSettings: () => Promise<void>;
   getCloudSettings: () => Promise<{ available: boolean; backupEnabled: boolean; backupActive: boolean; shareLogs: boolean }>;
   configureBackup: (key?: string) => Promise<void>;
   copyBackupKey: () => Promise<boolean>;
@@ -75,6 +79,9 @@ const api: PackPanelApi = {
   prepareInstance: () => ipcRenderer.invoke('launcher:prepareInstance'),
   getIntegrations: () => ipcRenderer.invoke('launcher:getIntegrations'),
   getIntegrationPage: (key, part) => ipcRenderer.invoke('launcher:getIntegrationPage', key, part),
+  getPackSettings: () => ipcRenderer.invoke('launcher:getPackSettings'),
+  setPackSetting: (id, value) => ipcRenderer.invoke('launcher:setPackSetting', id, value),
+  repairPackSettings: () => ipcRenderer.invoke('launcher:repairPackSettings'),
   getCloudSettings: () => ipcRenderer.invoke('launcher:getCloudSettings'),
   configureBackup: key => ipcRenderer.invoke('launcher:configureBackup', key),
   copyBackupKey: () => ipcRenderer.invoke('launcher:copyBackupKey'),

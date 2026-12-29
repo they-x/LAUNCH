@@ -15,6 +15,7 @@ import {
 } from '@packpanel/engine';
 import { PlayerCloud } from './player-cloud';
 import { Integrations } from './integrations';
+import { PackSettingsStore } from './pack-settings';
 import { planMemory } from './memory';
 import { packSummarySchema, redactDiagnostics, summarizePack } from './player-state';
 import { downloadLauncherUpgrade, installLauncherUpgrade, installedWindowsRoot, type LauncherUpdateState } from './launcher-updater';
@@ -377,6 +378,28 @@ ipcMain.handle('launcher:prepareInstance', async () => {
 });
 ipcMain.handle('launcher:getIntegrations', () => integrations().load());
 ipcMain.handle('launcher:getIntegrationPage', (_event, key: unknown, part: unknown) => integrations().page(key, part));
+const packSettings = () => new PackSettingsStore(instanceDirectory());
+/** The card's name only serves to pick an advice, and stays on this computer. */
+let cardName: Promise<string> | undefined;
+function card() {
+  return cardName ??= app.getGPUInfo('complete').then(info => {
+    const { auxAttributes, gpuDevice } = info as { auxAttributes?: { glRenderer?: string }; gpuDevice?: Array<{ active?: boolean; deviceString?: string }> };
+    return auxAttributes?.glRenderer || gpuDevice?.find(device => device.active)?.deviceString || '';
+  }).catch(() => '');
+}
+ipcMain.handle('launcher:getPackSettings', async () => {
+  const machine = { memoryMb: totalMemoryMb, threads: os.cpus().length, card: await card() };
+  return { ...packSettings().view(machine), running: launchInProgress, installed: !!readInstalledPack() };
+});
+ipcMain.handle('launcher:setPackSetting', (_event, id: unknown, value: unknown) => {
+  // The game writes the same files when it closes, and would undo the change.
+  if (launchInProgress) throw new Error('Une instance est déjà en cours de lancement ou d’exécution.');
+  packSettings().set(z.string().max(64).parse(id), z.string().max(400).parse(value));
+});
+ipcMain.handle('launcher:repairPackSettings', () => {
+  if (launchInProgress) throw new Error('Une instance est déjà en cours de lancement ou d’exécution.');
+  packSettings().repair();
+});
 ipcMain.handle('launcher:getCloudSettings', () => playerCloud().settings());
 ipcMain.handle('launcher:configureBackup', async (_event, value: unknown) => {
   if (launchInProgress || configuringBackup) throw new Error('Fermez Minecraft avant de modifier la sauvegarde.');

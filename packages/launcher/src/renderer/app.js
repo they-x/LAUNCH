@@ -3,6 +3,9 @@ const el = id => document.getElementById(id);
 const translations = {
   fr: {
     serverTitle: 'Serveur', shortcutDesktop: 'Raccourci sur le Bureau', shortcutDesktopHint: 'Ouvre le launcher depuis le Bureau.', shortcutSteam: 'Dans Steam', shortcutSteamHint: 'Avec sa jaquette, son logo et son icône. Si les images manquent, redémarre Steam.', steamOpen: 'Ferme Steam pour retirer le jeu, ou retire-le depuis Steam.', steamFailed: 'Steam n’a pas ajouté le jeu. Ferme Steam, puis réessaie.', shortcutMenu: 'Dans le menu des applications', shortcutMenuHint: 'Range le launcher avec tes autres applications.', shortcutError: 'Le raccourci n’a pas pu être modifié.',
+    packSettingsRunning: 'Ferme le jeu pour changer ces réglages.', packSettingsMissing: 'Installe le pack une première fois pour régler le jeu ici.', packSettingsDamaged: 'Un fichier de réglages est abîmé : {files}.', packSettingsRepair: 'Le remplacer',
+    packSettingSaved: 'Enregistré.', packSettingFailed: 'Ce réglage n’a pas pu être enregistré.', packSettingAdvised: 'Conseillé pour ce PC', packSettingChoose: 'Choisir', packSettingUse: 'Prendre {name}', packSettingAdvice: 'Conseillé pour ce PC : {name}.', packSettingReset: 'Valeur d’origine',
+    packSettingPress: 'Appuie sur une touche…', packSettingShared: 'Déjà utilisée par {name}.', on: 'Oui', off: 'Non', mouseLeft: 'Clic gauche', mouseRight: 'Clic droit', mouseMiddle: 'Clic molette', mouseOther: 'Bouton de souris {number}',
     minimize: 'Réduire', maximize: 'Agrandir', restore: 'Restaurer', close: 'Fermer', play: 'Jouer', settings: 'Réglages', website: 'Site',
     
     nickname: 'Ton pseudo', nicknamePlaceholder: 'Pseudo Minecraft',
@@ -50,6 +53,9 @@ const translations = {
   },
   en: {
     serverTitle: 'Server', shortcutDesktop: 'Desktop shortcut', shortcutDesktopHint: 'Opens the launcher from your desktop.', shortcutSteam: 'In Steam', shortcutSteamHint: 'With its cover, logo and icon. Restart Steam if the pictures are missing.', steamOpen: 'Close Steam to remove the game, or remove it from Steam.', steamFailed: 'Steam did not add the game. Close Steam, then try again.', shortcutMenu: 'In the applications menu', shortcutMenuHint: 'Lists the launcher with your other applications.', shortcutError: 'The shortcut could not be changed.',
+    packSettingsRunning: 'Close the game to change these settings.', packSettingsMissing: 'Install the pack once to set up the game here.', packSettingsDamaged: 'A settings file is damaged: {files}.', packSettingsRepair: 'Replace it',
+    packSettingSaved: 'Saved.', packSettingFailed: 'This setting could not be saved.', packSettingAdvised: 'Recommended for this PC', packSettingChoose: 'Choose', packSettingUse: 'Use {name}', packSettingAdvice: 'Recommended for this PC: {name}.', packSettingReset: 'Default',
+    packSettingPress: 'Press a key…', packSettingShared: 'Already used by {name}.', on: 'On', off: 'Off', mouseLeft: 'Left click', mouseRight: 'Right click', mouseMiddle: 'Middle click', mouseOther: 'Mouse button {number}',
     minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close', play: 'Play', settings: 'Settings', website: 'Website',
     
     nickname: 'Your nickname', nicknamePlaceholder: 'Minecraft nickname',
@@ -293,7 +299,7 @@ function tab(name) {
 }
 el('home-tab').onclick = () => tab('home');
 el('progress-tab').onclick = el('home-progress-open').onclick = () => { tab('progress'); void renderBook(); void refreshProgress(); };
-el('settings-tab').onclick = () => { tab('settings'); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
+el('settings-tab').onclick = () => { tab('settings'); void refreshPackSettings(); void refreshCloud(); void refreshShortcuts().catch(error => log(error.message)); };
 function renderCloud() {
   el('share-game-logs').hidden = !cloudSettings?.available;
   if (cloudSettings) el('share-logs').checked = cloudSettings.shareLogs;
@@ -459,7 +465,7 @@ api.onProgress(event => {
   if (event.step === 'stopped') endWork();
   else updateButtons();
 });
-api.onPackReady((pack, memory) => { packStatus = { installed: pack, latest: pack }; renderPack(); setMemoryPlan(memory); });
+api.onPackReady((pack, memory) => { packStatus = { installed: pack, latest: pack }; renderPack(); setMemoryPlan(memory); void refreshPackSettings(); });
 api.onLog(log);
 api.onCrash(crash => { endWork(); status('crash', { code: crash.exitCode }, true); });
 document.body.dataset.platform = api.platform;
@@ -487,7 +493,7 @@ action(async () => {
   el('ram').value = settings.ramMb; el('ram').max = settings.maximumMemoryMb; el('ram-range').max = settings.maximumMemoryMb; el('jvm-args').value = settings.customJvmArgs;
   el('microsoft').hidden = !config.auth.microsoft; el('username-field').hidden = !config.auth.offline;
   for (const [id, url] of [['discord', config.branding.discordUrl], ['website', config.branding.websiteUrl]]) if (url && /^https?:\/\//.test(url)) { el(id).href = url; el(id).hidden = false; }
-  void refreshProgress();
+  void refreshProgress(); void refreshPackSettings();
   await refreshCloud();
   el('logs').textContent = await api.getLastLog();
   updateMemory(); updateButtons();
