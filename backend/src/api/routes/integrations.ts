@@ -64,7 +64,7 @@ export async function integrationServiceRoutes(server: FastifyInstance) {
     return { wanted, missing: wanted.filter(part => !held.has(part)) };
   }
 
-  server.put('/:id/integrations/:key/catalog', { bodyLimit: 368_000 }, async (req, reply) => {
+  server.put('/:id/integrations/:key/catalog', { bodyLimit: 1_048_576 }, async (req, reply) => {
     const integration = await open(req, reply);
     if (!integration) return reply;
     const catalog = ProgressCatalogSchema.safeParse(json(req.body));

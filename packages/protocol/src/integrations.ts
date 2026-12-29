@@ -27,7 +27,7 @@ export const ProgressCatalogSchema = z.object({
   /** One PNG or WebP picture holding every icon in squares of the same size. */
   icons: z.object({ part: PartHashSchema, size: z.number().int().min(8).max(256), columns: z.number().int().min(1).max(512) }).optional(),
   /** Parts shown by some steps, public like the icons. */
-  pictures: z.array(PartHashSchema).max(500).optional(),
+  pictures: z.array(PartHashSchema).max(4000).optional(),
   groups: z.array(z.object({
     id, title: IntegrationTextSchema, section: IntegrationTextSchema.optional(), total: count, icon: icon.optional(),
     /** The map of the group, a part sent separately. */
