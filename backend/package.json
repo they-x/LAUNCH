@@ -1,6 +1,6 @@
 {
   "name": "packpanel-backend",
-  "version": "3.4.0",
+  "version": "3.4.1",
   "description": "PackPanel API & Worker",
   "main": "dist/api/server.js",
   "scripts": {

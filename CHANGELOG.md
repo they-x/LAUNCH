@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.1 — 2026-12-30
+
+- Large packs now get **more memory on computers that have it**: up to 6 GB instead of 4 GB for a pack that asks for 4 GB, from 16 GB of RAM. Measured on Goobert, the freezes caused by Java cleaning its memory are four times shorter. Small computers, light packs and players who chose an amount themselves keep what they had.
+
 ## 3.4.0 — 2026-12-30
 
 - Added a **Map** page: the map Diorama draws while the player explores, readable with the game closed, with the player and their waypoints. It only appears for packs with Diorama. See [Integrations](docs/INTEGRATIONS.md#map).

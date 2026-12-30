@@ -1,6 +1,6 @@
 {
   "name": "packpanel",
-  "version": "3.4.0",
+  "version": "3.4.1",
   "description": "Self-hosted Minecraft modpack publishing and branded desktop launchers. Stage files in the browser or over SFTP, publish releases and roll back.",
   "private": true,
   "workspaces": [
