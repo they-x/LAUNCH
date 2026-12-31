@@ -25,6 +25,17 @@ describe('Player files and unsafe distribution manifests', () => {
     expect(fs.readFileSync(path.join(dir, 'config', 'ftbultimine-client.snbt'), 'utf8')).toBe('{ shape: "custom" }');
     expect(fs.readFileSync(path.join(dir, 'config', 'jei', 'bookmarks.ini'), 'utf8')).toBe('player bookmarks');
   });
+  it('says how much room is missing before the first download, and asks nothing when the pack is ready', async () => {
+    const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
+    const disk = vi.spyOn(fs.promises, 'statfs').mockResolvedValue({ bavail: 1024, bsize: 1024 ** 2 } as any);
+    try {
+      const pack = manifest([{ path: 'mods/big.jar', policy: 'required', sha1: '0'.repeat(40), size: 2 * 1024 ** 3, url: 'https://example.test/big.jar' }]);
+      await expect(new InstanceSynchronizer(dir).sync(pack)).rejects.toThrow('PACKPANEL_DISK_FULL 2.0');
+      expect(fetch).not.toHaveBeenCalled();
+      disk.mockResolvedValue({ bavail: 0, bsize: 1024 } as any);
+      await new InstanceSynchronizer(dir).sync(manifest([]));
+    } finally { disk.mockRestore(); }
+  });
   it('rejects traversal before making a download or cleanup', async () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);
     await expect(new InstanceSynchronizer(dir).sync(manifest([{ path: '../escape.txt' }]))).rejects.toThrow();

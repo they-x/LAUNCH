@@ -59,7 +59,8 @@ const translations = {
     crash_unknown: 'Une erreur sans cause connue', crash_unknown_text: 'Relance le jeu. Si cela recommence, copie le diagnostic et envoie-le à l’équipe du pack.', crash_unknown_fix: 'Réparer',
     crash: 'Le jeu s’est arrêté avec une erreur ({code}). Consulte le journal dans les réglages.', nicknameError: 'Choisis un pseudo de 3 à 16 caractères : lettres, chiffres et tiret bas.',
     memoryError: 'Choisis une allocation mémoire valide, entre 1024 Mo et la mémoire disponible.', argumentError: 'Vérifie les guillemets de tes arguments JVM.',
-    genericError: 'Une erreur est survenue. Consulte le journal dans les réglages.', manifestError: 'Impossible de charger la version publiée. Vérifie ton connexion ou contacte la personne qui gère le pack.', missingInstance: 'Aucune instance configurée.', device: 'Ouvre {url} et saisis le code {code}.'
+    diskFull: 'Il manque {gb} Go sur ce disque. Fais de la place, puis recommence.',
+    genericError: 'Une erreur est survenue. Consulte le journal dans les réglages.', manifestError: 'Impossible de charger la version publiée. Vérifie ta connexion ou contacte la personne qui gère le pack.', missingInstance: 'Aucune instance configurée.', device: 'Ouvre {url} et saisis le code {code}.'
   },
   en: {
     settingsGame: 'Game', settingsLauncher: 'Launcher', shortcutsTitle: 'Shortcuts', backupPage: 'Backup', filesPage: 'Files and log', advanced: 'Advanced',
@@ -119,6 +120,7 @@ const translations = {
     crash_unknown: 'An error with no known cause', crash_unknown_text: 'Start the game again. If it happens again, copy the diagnostics and send them to the pack’s team.', crash_unknown_fix: 'Repair',
     crash: 'The game stopped with an error ({code}). Check the game log in Settings.', nicknameError: 'Choose a nickname with 3–16 characters: letters, numbers and underscores.',
     memoryError: 'Choose a valid memory allocation, between 1024 MB and your available memory.', argumentError: 'Check the quotation marks in your JVM arguments.',
+    diskFull: 'This disk needs {gb} GB more free space. Make some room, then try again.',
     genericError: 'Something went wrong. Check the game log in Settings.', manifestError: 'Could not load the published release. Check your connection or contact the pack administrator.', missingInstance: 'No instance configured.', device: 'Open {url} and enter the code {code}.'
   }
 };
@@ -305,6 +307,8 @@ async function action(fn) {
   try { await fn(); } catch (error) {
     log(error.message);
     const message = error.message || '';
+    const room = /PACKPANEL_DISK_FULL ([\d.]+)/.exec(message);
+    if (room) return status('diskFull', { gb: language === 'fr' ? room[1].replace('.', ',') : room[1] }, true);
     const key = message.includes('PACKPANEL_MANIFEST_UNAVAILABLE') ? 'manifestError'
       : message.includes('PACKPANEL_STOP_UNAVAILABLE') ? 'stopUnavailable'
       : /pseudo|username|nom d.utilisateur/i.test(message) ? 'nicknameError' : /guillemet/i.test(message) ? 'argumentError' : /mémoire|ramMb/i.test(message) ? 'memoryError' : 'genericError';

@@ -40,6 +40,9 @@ function isDamaged(file: string) {
   } finally { fs.closeSync(handle); }
 }
 
+/** Kept free after a download, for worlds, logs and the caches the game writes. */
+const ROOM_TO_PLAY = 1024 ** 3;
+
 export class InstanceSynchronizer {
   private instanceDir: string;
 
@@ -193,6 +196,8 @@ export class InstanceSynchronizer {
       }
     }
 
+    await this.requireRoom(filesToDownload.reduce((total, file) => total + (file.size > 0 ? file.size : 0), 0));
+
     // 2. Download missing or modified files with concurrency limiter
     const totalFiles = filesToDownload.length;
     let completedCount = 0;
@@ -234,6 +239,14 @@ export class InstanceSynchronizer {
         this.cleanDirectory(ruleDir, candidate => validManifestPaths.has(comparisonPath(candidate)), isProtected);
       }
     }
+  }
+
+  /** A disk that fills up halfway leaves a broken pack: say it before the first download. */
+  private async requireRoom(needed: number) {
+    if (!needed) return;
+    const free = await fs.promises.statfs(this.instanceDir).then(disk => disk.bavail * disk.bsize).catch(() => Infinity);
+    const missing = needed + ROOM_TO_PLAY - free;
+    if (missing > 0) throw new Error(`PACKPANEL_DISK_FULL ${(missing / 1024 ** 3).toFixed(1)}`);
   }
 
   private cleanDirectory(
