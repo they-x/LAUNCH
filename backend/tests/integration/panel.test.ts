@@ -72,6 +72,42 @@ describe.skipIf(!base)('running panel', () => {
     if (pack) await admin.ok('DELETE', `/api/packs/${pack}`, { confirm: pack });
   });
 
+  it('drives the Discord bot of a pack', async () => {
+    const panel = `/api/packs/${pack}/bot`;
+    expect((await admin.ok('GET', panel)).bot).toBeNull();
+    expect((await admin.call('POST', `${panel}/restart`)).status).toBe(404);
+    const { token, bot } = await admin.ok('POST', `${panel}/token`);
+    expect(bot.online).toBe(false);
+    const state = { name: 'Bot', startedAt: Date.now(), connected: true, gameOnline: true, players: 3, missing: ['news'], log: ['hello'] };
+    const send = async (key: string, body: unknown = state) => {
+      const response = await fetch(`${base}/api/v2/player-services/${bot.url.split('/').at(-2)}/bot`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: response.status, data: await response.json().catch(() => null) as any };
+    };
+    expect((await send('x'.repeat(43))).status).toBe(401);
+    expect((await send(token, { ...state, players: -1 })).status).toBe(400);
+    const first = await send(token);
+    expect(first.data.settings.chat).toBe(true);
+    expect(first.data.restart).toBeNull();
+    const shown = (await admin.ok('GET', panel)).bot;
+    expect(shown.online).toBe(true);
+    expect(shown.status.missing).toEqual(['news']);
+    expect(shown.log).toEqual(['hello']);
+    expect((await admin.call('PATCH', panel, { chat: 'no' })).status).toBe(400);
+    expect((await admin.call('PATCH', panel, { other: true })).status).toBe(400);
+    await admin.ok('PATCH', panel, { chat: false });
+    await admin.ok('POST', `${panel}/restart`);
+    const next = await send(token);
+    expect(next.data.settings).toMatchObject({ chat: false, news: true });
+    expect(Date.parse(next.data.restart)).toBeGreaterThanOrEqual(state.startedAt - 1000);
+    const renewed = await admin.ok('POST', `${panel}/token`);
+    expect(renewed.bot.settings.chat).toBe(false);
+    expect((await send(token)).status).toBe(401);
+    expect((await send(renewed.token)).status).toBe(200);
+    expect((await new Session().call('GET', panel)).status).toBe(401);
+    await admin.ok('DELETE', panel);
+    expect((await send(renewed.token)).status).toBe(401);
+  });
+
   it('keeps strangers out', async () => {
     const stranger = new Session();
     for (const [method, url] of [['GET', '/api/packs'], ['GET', `/api/packs/${pack}/files`], ['PUT', `/api/packs/${pack}/files/content?path=x`], ['GET', '/api/account/sftp'], ['GET', '/api/system/status']]) {

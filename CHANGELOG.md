@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.0 — 2026-12-31
+
+- The panel now manages the **Discord bot of a pack**: its state, what it posts, its recent log and a restart button. It is under **Joueurs → Bot Discord**. The bot calls LAUNCH with its own key, its Discord token never leaves its side. See [Discord bot](docs/BOT.md).
+- A linked bot posts the note of **every version published here**, however it was published. A rollback stays silent.
+- `deploy.sh` restarts nginx instead of reloading it, a change in its settings files was ignored until the next restart.
+
 ## 3.4.3 — 2026-12-31
 
 - Computers with **8 GB of RAM** now get 3.4 GB for a large pack instead of 3 GB. The amount was rounded down by steps of 512 MB, it is now 128 MB. Everyone who chose an amount keeps it.

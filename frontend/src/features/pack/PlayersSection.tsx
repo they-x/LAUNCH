@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Download, KeyRound, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
 import { EmptyState, IconButton } from '@/socle';
 import { api, get, post } from '@/lib/api';
@@ -8,7 +8,7 @@ import { client, useMe } from '@/lib/data';
 import { ago, baseName, fullDate, packUrl, plural } from '@/lib/format';
 import { toast } from '@/lib/toast';
 import type { Pack } from '@/lib/types';
-import { AsyncButton, confirmDialog, CopyLine, Dialog, openDialog, Panel, promptDialog, Spinner, Toggle } from '@/components/ui';
+import { AsyncButton, confirmDialog, CopyLine, Dialog, Dot, openDialog, Panel, promptDialog, Spinner, Toggle } from '@/components/ui';
 import { PathList } from '@/components/PathList';
 import { SaveBar, useDraft } from '@/components/useDraft';
 import { savePack } from './save';
@@ -42,6 +42,7 @@ export function PlayersSection({ pack }: { pack: Pack }) {
           <PathList packId={pack.id} folders label="Dossier à nettoyer" placeholder="mods" disabled={!write} empty="Aucun nettoyage." value={value.cleanupRules} onChange={cleanupRules => set({ cleanupRules })} />
         </Panel>
         <Integrations pack={pack} />
+        <DiscordBot pack={pack} />
         {me?.role === 'admin' && <>
           <Panel title="Sauvegarde des options">
             <Toggle on={value.playerBackup} onChange={playerBackup => set({ playerBackup })} label="Proposer aux joueurs de sauvegarder leurs options" hint="Touches, vidéo, sons. Elles sont gardées ici, liées à leur compte Minecraft, et reviennent sur un autre ordinateur." />
@@ -99,6 +100,81 @@ function Integrations({ pack }: { pack: Pack }) {
           ))}
         </ul>
       )}
+    </Panel>
+  );
+}
+
+interface BotSettings { chat: boolean; news: boolean; chronicle: boolean; gazette: boolean; photos: boolean }
+interface Bot {
+  settings: BotSettings; online: boolean; seenAt: string | null; restartAt: string | null; log: string[]; url: string;
+  status: { name: string; startedAt: number; connected: boolean; gameOnline: boolean; players: number; missing: string[] } | null;
+}
+const BOT_CHOICES: [keyof BotSettings, string, string][] = [
+  ['chat', 'Chat relié', 'Les messages passent du jeu à Discord, et de Discord au jeu.'],
+  ['news', 'Notes de version', 'Chaque version publiée ici sort dans le salon news, avec sa note.'],
+  ['chronicle', 'Grands moments', 'Villages fondés, défis de la semaine, grands chantiers.'],
+  ['gazette', 'Gazette du soir', 'Un seul message par jour, s’il s’est passé quelque chose.'],
+  ['photos', 'Photos', 'Celles que les joueurs partagent dans le jeu.']
+];
+function DiscordBot({ pack }: { pack: Pack }) {
+  const queryKey = ['bot', pack.id];
+  const base = `/api/packs/${pack.id}/bot`;
+  const { data: bot } = useQuery({ queryKey, queryFn: () => get<{ bot: Bot | null }>(base).then(result => result.bot), refetchInterval: 10_000 });
+  const write = pack.access.write;
+  const keep = (result: { bot: Bot | null }) => { client.setQueryData(queryKey, result.bot); };
+  const link = async () => {
+    let made: { token: string; bot: Bot } | undefined;
+    const run = async () => { made = await post<{ token: string; bot: Bot }>(`${base}/token`); keep(made); };
+    if (bot) await confirmDialog({ title: 'Changer la clé du bot', action: 'Changer la clé', text: 'L’ancienne clé cesse tout de suite de fonctionner. Le bot garde ses réglages.', run });
+    else await run();
+    if (!made) return;
+    const { token, bot: { url } } = made;
+    void openDialog(close => (
+      <Dialog title="Clé du bot" onClose={() => close(null)} guard footer={<AsyncButton primary onClick={() => close(null)}>C’est copié</AsyncButton>}>
+        <p className="mb-4 text-[15px] text-muted">Donne ces deux lignes au bot. La clé ne sera plus affichée. Ce n’est pas la clé Discord : celle-là reste chez le bot, LAUNCH ne la connaît pas.</p>
+        <div className="grid gap-2"><CopyLine label="Adresse" value={url} /><CopyLine label="Clé" value={token} secret /></div>
+      </Dialog>
+    ));
+  };
+  const change = async (key: keyof BotSettings, on: boolean) => {
+    try { keep(await api<{ bot: Bot }>('PATCH', base, { [key]: on })); } catch (error) { toast((error as Error).message); }
+  };
+  const restart = () => confirmDialog({
+    title: 'Redémarrer le bot', action: 'Redémarrer', text: 'Il revient en quelques secondes. Le serveur de jeu n’est pas touché, et aucun message du jeu n’est perdu.',
+    run: async () => keep(await post<{ bot: Bot }>(`${base}/restart`))
+  });
+  const remove = () => confirmDialog({
+    title: 'Délier le bot', action: 'Délier', text: 'LAUNCH ne le suit plus. Le bot continue de tourner avec ses derniers réglages.',
+    run: async () => keep(await api<{ bot: null }>('DELETE', base))
+  });
+  const restarting = Boolean(bot?.online && bot.restartAt && bot.status && Date.parse(bot.restartAt) > bot.status.startedAt);
+  const state = () => {
+    if (!bot?.seenAt || !bot.status) return ['bg-faint', 'Le bot ne s’est pas encore connecté.'];
+    if (!bot.online) return ['bg-danger-strong', <>Sans nouvelles depuis {ago(bot.seenAt)}</>];
+    if (restarting) return ['bg-faint', 'Redémarrage demandé…'];
+    if (!bot.status.connected) return ['bg-danger-strong', 'Il tourne, mais Discord ne lui répond pas.'];
+    return ['bg-ok', <><b className="text-text">{bot.status.name}</b> en ligne, {bot.status.gameOnline ? plural(bot.status.players, 'joueur en jeu', 'joueurs en jeu') : 'serveur de jeu arrêté'}</>];
+  };
+  const [color, text] = state();
+  return (
+    <Panel title="Bot Discord" text="Son état, ce qu’il publie et son redémarrage. Les signalements et alertes arrivent toujours à l’équipe."
+      action={!write || bot === undefined ? undefined : !bot ? <AsyncButton small onClick={link}><Plus size={16} />Relier</AsyncButton> : (
+        <div className="flex gap-1">
+          <IconButton label="Redémarrer le bot" size={36} disabled={!bot.online || restarting} onClick={() => void restart()}><RotateCw size={16} /></IconButton>
+          <IconButton label="Changer la clé du bot" size={36} onClick={() => void link()}><KeyRound size={16} /></IconButton>
+          <IconButton label="Délier le bot" size={36} onClick={() => void remove()}><Trash2 size={16} /></IconButton>
+        </div>)}>
+      {bot === undefined ? <Spinner /> : !bot ? <p className="text-[14px] text-muted">Aucun bot relié.</p> : <>
+        <p className="flex items-center gap-2 text-[14px] text-muted"><Dot className={color as string} /><span>{text}</span></p>
+        {bot.online && bot.status?.connected && bot.status.missing.length > 0 && <p className="mt-2 text-[14px] text-danger-strong">Salons introuvables ou fermés au bot : {bot.status.missing.join(', ')}</p>}
+        <div className="mt-4 grid gap-2 border-t border-line pt-4">
+          {BOT_CHOICES.map(([key, label, hint]) => <Toggle key={key} on={bot.settings[key]} disabled={!write} label={label} hint={hint} onChange={on => void change(key, on)} />)}
+        </div>
+        {bot.log.length > 0 && <details className="mt-4 border-t border-line pt-4 text-[14px]">
+          <summary className="cursor-pointer font-semibold">Journal du bot</summary>
+          <pre className="mt-3 max-h-[320px] overflow-auto rounded-[8px] border border-line bg-sunk p-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap">{bot.log.join('\n')}</pre>
+        </details>}
+      </>}
     </Panel>
   );
 }

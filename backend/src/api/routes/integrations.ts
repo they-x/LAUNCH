@@ -4,8 +4,13 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { IntegrationKeySchema, PartHashSchema, type ProgressCatalog, ProgressCatalogSchema, ProgressPageSchema, ProgressReportSchema, visibleCatalog, visiblePage } from '@packpanel/protocol/integrations';
 import { query, withTransaction } from '../../db';
+import { BOT_SETTINGS } from '../packs/bot';
 
 const MAX_PLAYERS = 5000;
+const BotStatusSchema = z.object({
+  name: z.string().max(100), startedAt: z.number().int().nonnegative().max(8.64e15), connected: z.boolean(), gameOnline: z.boolean(), players: z.number().int().nonnegative().max(100_000),
+  missing: z.array(z.string().max(100)).max(20), log: z.array(z.string().max(400)).max(100)
+});
 const isInstance = (value: string) => z.string().uuid().safeParse(value).success;
 function bearer(req: FastifyRequest) {
   const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.headers.authorization ?? '')?.[1];
@@ -109,6 +114,24 @@ export async function integrationServiceRoutes(server: FastifyInstance) {
     const { rows: players } = await query(
       `SELECT progress->'steps' AS steps FROM integration_players WHERE integration_id = $1 AND readers @> ARRAY[$2]::text[] ORDER BY updated_at DESC LIMIT 8`, [part.id, bearer(req) ?? '']);
     return visiblePage(ProgressPageSchema.parse(json(part.content)), players);
+  });
+
+  /** The bot says how it is, and leaves with its settings, the last release and the restart asked for, if any. */
+  server.post<{ Params: { id: string } }>('/:id/bot', { bodyLimit: 65_536 }, async (req, reply) => {
+    const token = bearer(req);
+    if (!token) return reply.code(401).send();
+    if (!isInstance(req.params.id)) return reply.code(404).send();
+    const { rows: [known] } = await query('SELECT 1 FROM pack_bots WHERE instance_id = $1 AND token_hash = $2', [req.params.id, token]);
+    if (!known) return reply.code(401).send();
+    const status = BotStatusSchema.safeParse(json(req.body));
+    if (!status.success) return wrong(reply, status.error);
+    const { rows: [bot] } = await query(
+      'UPDATE pack_bots SET status = $2, last_seen_at = NOW() WHERE instance_id = $1 AND token_hash = $3 RETURNING settings, restart_at', [req.params.id, JSON.stringify(status.data), token]);
+    if (!bot) return reply.code(401).send();
+    const { rows: [release] } = await query(
+      `SELECT r.version_num AS version, r.release_notes AS notes, e.name AS pack FROM instances i JOIN endpoints e ON e.id = i.endpoint_id
+       JOIN releases r ON r.endpoint_id = e.id AND r.is_active AND r.status = 'published' WHERE i.id = $1`, [req.params.id]);
+    return { settings: { ...BOT_SETTINGS, ...bot.settings }, restart: bot.restart_at, release: release ?? null };
   });
 
   server.put('/:id/integrations/:key/players', { bodyLimit: 368_000 }, async (req, reply) => {

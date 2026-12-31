@@ -19,6 +19,7 @@ import { packRoutes } from './packs/packs';
 import { fileRoutes } from './packs/files';
 import { launcherRoutes, mediaRoutes } from './packs/launcher';
 import { integrationRoutes } from './packs/integrations';
+import { botRoutes } from './packs/bot';
 import { integrationServiceRoutes } from './routes/integrations';
 import { startSftpServer } from '../sftp/server';
 
@@ -73,6 +74,7 @@ async function main() {
     await packs.register(fileRoutes);
     await packs.register(launcherRoutes);
     await packs.register(integrationRoutes);
+    await packs.register(botRoutes);
   }, { prefix: '/api/packs' });
   await server.register(catalogRoutes, { prefix: '/api/v2' });
   await server.register(mediaRoutes, { prefix: '/api/v2' });

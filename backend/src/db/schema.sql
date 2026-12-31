@@ -456,3 +456,14 @@ CREATE TABLE IF NOT EXISTS integration_parts (
 );
 CREATE INDEX IF NOT EXISTS idx_integration_players_readers ON integration_players USING GIN (readers);
 CREATE INDEX IF NOT EXISTS idx_integration_players_updated ON integration_players(updated_at);
+
+-- The Discord bot of a pack. It calls LAUNCH with its own key, its Discord token stays on its side. See docs/BOT.md.
+CREATE TABLE IF NOT EXISTS pack_bots (
+    instance_id UUID PRIMARY KEY REFERENCES instances(id) ON DELETE CASCADE,
+    token_hash CHAR(64) NOT NULL,
+    settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+    status JSONB,
+    restart_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_seen_at TIMESTAMPTZ
+);
