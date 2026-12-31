@@ -104,12 +104,12 @@ describe('Desktop launch lifecycle', () => {
     // 4096 is the default that older launchers saved on every launch.
     for (const saved of ['', JSON.stringify({ ramMb: 4096, customJvmArgs: '' })]) {
       state.saved = saved;
-      await expect(invoke('getSettings')).resolves.toMatchObject({ ramMb: 3072, automaticMemory: true, memory: { recommendedMb: 6144, insufficient: true } });
+      await expect(invoke('getSettings')).resolves.toMatchObject({ ramMb: 3456, automaticMemory: true, memory: { recommendedMb: 6144, insufficient: true } });
     }
     await invoke('loginOffline', 'Player');
     await invoke('launchInstance', {});
     const amount = state.launch.mock.calls[0][0].maxMemoryMb;
-    expect([amount(2048), amount(6144), amount(undefined)]).toEqual([2048, 3072, 3072]);
+    expect([amount(2048), amount(6144), amount(undefined)]).toEqual([2048, 3456, 3456]);
     state.engine.emit('exit');
     await invoke('saveSettings', { ramMb: 4096, automaticMemory: false, customJvmArgs: '' });
     await expect(invoke('getSettings')).resolves.toMatchObject({ ramMb: 4096, automaticMemory: false });

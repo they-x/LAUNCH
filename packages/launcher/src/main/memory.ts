@@ -2,7 +2,8 @@
 const DEFAULT_MB = 4096;
 const MINIMUM_MB = 1024;
 const MAXIMUM_MB = 65536;
-const STEP_MB = 512;
+/** Fine enough for an 8 GB computer, which reports a little less than its nominal size and would lose 400 MB to rounding. */
+const STEP_MB = 128;
 /** Java uses well over its heap with a large pack, and the system needs its share. */
 const OUTSIDE_HEAP_MB = 4608;
 /**

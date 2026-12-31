@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.3 — 2026-12-31
+
+- Computers with **8 GB of RAM** now get 3.4 GB for a large pack instead of 3 GB. The amount was rounded down by steps of 512 MB, it is now 128 MB. Everyone who chose an amount keeps it.
+
 ## 3.4.2 — 2026-12-31
 
 - The launcher now checks the **free space on the disk before downloading**. It says how much is missing instead of stopping halfway and leaving a broken pack. One gigabyte stays free for worlds and logs.
