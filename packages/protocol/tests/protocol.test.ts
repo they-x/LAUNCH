@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   InstanceManifestV2Schema,
+  MAX_RELEASE_NOTES,
+  playerNotes,
   LauncherConfigV2Schema,
   LauncherBrandingSchema
 } from '../src/index';
@@ -43,6 +45,16 @@ describe('@packpanel/protocol: InstanceManifestV2 validation', () => {
 
     const parsed = InstanceManifestV2Schema.safeParse(validManifest);
     expect(parsed.success).toBe(true);
+  });
+
+  it('shortens release notes that are too long instead of refusing the pack', () => {
+    const notes = Array.from({ length: 120 }, (_, line) => `- Change number ${line} of this version`).join('\n');
+    const cut = playerNotes(notes);
+    expect(cut.length).toBeLessThanOrEqual(MAX_RELEASE_NOTES);
+    expect(notes.startsWith(cut.slice(0, -1) + '\n')).toBe(true);
+    expect(playerNotes('x'.repeat(5000)).length).toBe(MAX_RELEASE_NOTES);
+    expect(playerNotes(' short ')).toBe('short');
+    expect(InstanceManifestV2Schema.shape.releaseNotes.parse(notes)).toBe(cut);
   });
 
   it('rejects manifest with invalid loader type', () => {

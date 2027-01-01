@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { MAX_RELEASE_NOTES } from '@packpanel/protocol';
 import { query, withTransaction } from '../../db';
 import { ENDPOINTS_DIR, getFilesBaseUrl } from '../../config';
 import { recordAuditLog } from '../../auth/middleware';
@@ -207,7 +208,7 @@ export async function packRoutes(server: FastifyInstance) {
 
   server.post('/:id/publish', async (req, reply) => {
     const pack = await packOf(req, 'publish');
-    const { notes } = parseInput(z.object({ notes: z.string().trim().max(5000, 'Ce texte est trop long.').optional() }), req.body);
+    const { notes } = parseInput(z.object({ notes: z.string().trim().max(MAX_RELEASE_NOTES, 'Ce texte est trop long, 2 000 caractères au plus.').optional() }), req.body);
     const release = await publishPack(pack.id, req.user!.userId, { notes });
     await recordAuditLog(req.user!.userId, 'publish', 'pack', pack.id, { slug: pack.slug, version: release!.version }, req.ip);
     return reply.status(201).send(release);
@@ -277,7 +278,7 @@ export async function packRoutes(server: FastifyInstance) {
 
   server.patch('/:id/versions/:version', async req => {
     const pack = await packOf(req, 'publish');
-    const input = parseInput(z.object({ pinned: z.boolean().optional(), notes: z.string().trim().max(5000, 'Ce texte est trop long.').optional() }), req.body);
+    const input = parseInput(z.object({ pinned: z.boolean().optional(), notes: z.string().trim().max(MAX_RELEASE_NOTES, 'Ce texte est trop long, 2 000 caractères au plus.').optional() }), req.body);
     const { rows: [row] } = await query(
       `UPDATE releases SET is_pinned = COALESCE($3, is_pinned), release_notes = CASE WHEN $4::text IS NULL THEN release_notes ELSE NULLIF($4, '') END
        WHERE endpoint_id = $1 AND id::text = $2 RETURNING is_active`, [pack.id, (req.params as { version: string }).version, input.pinned ?? null, input.notes ?? null]);

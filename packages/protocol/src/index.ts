@@ -55,6 +55,17 @@ export interface InstanceManifestV2 {
   updatedAt: string;
 }
 
+/** Launchers up to 3.5.0 refuse the whole pack beyond this length. */
+export const MAX_RELEASE_NOTES = 2000;
+
+/** Keeps whole lines. A note must never stop an update. */
+export function playerNotes(text: string): string {
+  const notes = text.trim();
+  if (notes.length <= MAX_RELEASE_NOTES) return notes;
+  const start = notes.slice(0, MAX_RELEASE_NOTES - 1), line = start.lastIndexOf('\n');
+  return (line > 0 ? start.slice(0, line) : start).trimEnd() + '…';
+}
+
 export const InstanceManifestV2Schema = z.object({
   formatVersion: z.literal(2),
   instanceId: z.string().uuid(),
@@ -86,7 +97,7 @@ export const InstanceManifestV2Schema = z.object({
   cleanupRules: z.array(z.string()).default(['mods']),
   files: z.array(InstanceFileEntryV2Schema),
   releaseId: z.string().max(64).optional(),
-  releaseNotes: z.string().max(2000).optional(),
+  releaseNotes: z.string().transform(playerNotes).optional(),
   updatedAt: z.string()
 });
 

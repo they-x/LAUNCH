@@ -83,7 +83,7 @@ function Notes({ base, pack, version, close }: { base: string; pack: Pack; versi
   const [text, setText] = useState(version.notes);
   return (
     <Dialog title={`Nouveautés de la version ${version.version}`} width={560} guard onClose={close} footer={<><AsyncButton onClick={close}>Annuler</AsyncButton><AsyncButton primary onClick={async () => { await api('PATCH', base, { notes: text }); refreshPack(pack.id); close(); }}>Enregistrer</AsyncButton></>}>
-      <Field label="Texte montré aux joueurs"><textarea className="field" rows={7} maxLength={5000} value={text} onChange={event => setText(event.target.value)} /></Field>
+      <Field label="Texte montré aux joueurs"><textarea className="field" rows={7} maxLength={2000} value={text} onChange={event => setText(event.target.value)} /></Field>
     </Dialog>
   );
 }

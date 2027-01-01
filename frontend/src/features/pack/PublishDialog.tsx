@@ -41,7 +41,7 @@ function Publish({ pack, close }: { pack: Pack; close: () => void }) {
         <div className="grid gap-6">
           {pack.access.publish && (
             <Field label="Nouveautés pour les joueurs" hint="Facultatif. Le texte s’affiche dans leur launcher.">
-              <textarea className="field" rows={3} maxLength={5000} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Ce qui change dans cette version" />
+              <textarea className="field" rows={3} maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Ce qui change dans cette version" />
             </Field>
           )}
           {data.settings.length > 0 && <section><h3 className="mono-label mb-3 text-[11px] text-faint">Réglages</h3><SettingChanges settings={data.settings} /></section>}

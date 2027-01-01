@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import type { PoolClient } from 'pg';
+import { InstanceManifestV2Schema, playerNotes } from '@packpanel/protocol';
 import { query, withTransaction } from '../db';
 import { ENDPOINTS_DIR, getFilesBaseUrl } from '../config';
 import { linkObjectToRelease } from '../storage/cas';
@@ -160,6 +161,12 @@ async function activate(client: PoolClient, endpointId: string, slug: string, re
   await client.query(`UPDATE releases SET status = 'published', published_at = NOW() WHERE id = $1`, [release.id]);
   const { rows: instances } = await client.query('SELECT id FROM instances WHERE endpoint_id = $1 ORDER BY created_at LIMIT 1', [endpointId]);
   const playerManifest = instances[0] && await buildInstanceManifest(instances[0].id, execute);
+  // Same check as the launcher: a list it would refuse never reaches players.
+  const checked = playerManifest ? InstanceManifestV2Schema.safeParse(JSON.parse(JSON.stringify(playerManifest))) : null;
+  if (checked && !checked.success) {
+    const { path: where, message } = checked.error.issues[0];
+    throw new PackError(`Le lanceur refuserait cette version, ${where.join('.')} : ${message}`, 409);
+  }
   const nonce = `${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
   const link = path.join(endpointDir, `active.tmp.${nonce}`);
   await fs.promises.symlink(path.join(endpointDir, 'releases', release.name), link, 'junction');
@@ -281,7 +288,7 @@ export async function buildInstanceManifest(instanceId: string, execute: typeof 
       policy: default_on.includes(file.relative_path) ? 'default_on' : optional_mods.includes(file.relative_path) ? 'optional' : 'required'
     })),
     releaseId: row.release_id,
-    releaseNotes: row.release_notes ?? undefined,
+    releaseNotes: row.release_notes ? playerNotes(row.release_notes) : undefined,
     updatedAt: row.published_at || new Date().toISOString()
   };
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.1 — 2027-01-01
+
+- Fixed: release notes over 2,000 characters made **every launcher refuse the pack** with `PACKPANEL_MANIFEST_UNAVAILABLE`. The panel accepted up to 5,000. It now stops at 2,000, and longer notes already saved are shortened at the end of a line, for launchers already installed too.
+- The launcher shortens long notes itself instead of refusing the pack.
+- Publishing now runs **the same check as the launcher** before anything reaches players. A version it would refuse is stopped with the reason, and players keep the previous one.
+
 ## 3.5.0 — 2026-12-31
 
 - The panel now manages the **Discord bot of a pack**: its state, what it posts, its recent log and a restart button. It is under **Joueurs → Bot Discord**. The bot calls LAUNCH with its own key, its Discord token never leaves its side. See [Discord bot](docs/BOT.md).
