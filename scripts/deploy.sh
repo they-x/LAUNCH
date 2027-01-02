@@ -43,13 +43,15 @@ find "$DATA_DIR/storage/endpoints" -path '*/releases/*' -type f -exec chmod 644 
 docker compose up -d --no-build
 # nginx keeps the address the API had before it was recreated, and the settings files it had when it started.
 docker compose restart nginx
-ADMIN_PORT=$(docker compose port nginx 8080 | head -n 1); ADMIN_PORT=${ADMIN_PORT##*:}
+ADMIN=$(docker compose port nginx 8080 | head -n 1); ADMIN_PORT=${ADMIN##*:}
 FILES_PORT=$(docker compose port nginx 8081 | head -n 1); FILES_PORT=${FILES_PORT##*:}
+# The ports may be published on a single address of the machine.
+HOST=${ADMIN%:*}; [ "$HOST" != 0.0.0.0 ] && [ "$HOST" != '[::]' ] || HOST=127.0.0.1
 for attempt in $(seq 1 30); do
-  if curl --fail --silent "http://127.0.0.1:$ADMIN_PORT/api/health" >/dev/null; then break; fi
+  if curl --fail --silent "http://$HOST:$ADMIN_PORT/api/health" >/dev/null; then break; fi
   sleep 1
 done
-bash scripts/smoke-test.sh 127.0.0.1 "$ADMIN_PORT" "$FILES_PORT"
+bash scripts/smoke-test.sh "$HOST" "$ADMIN_PORT" "$FILES_PORT"
 docker compose run --rm --no-deps worker node dist/build/runtime-release.js --activate
-curl --fail --silent --show-error "http://127.0.0.1:$FILES_PORT/launcher-updates/windows-x64.json" >/dev/null
-echo "Deployment verified. Admin: http://localhost:$ADMIN_PORT/"
+curl --fail --silent --show-error "http://$HOST:$FILES_PORT/launcher-updates/windows-x64.json" >/dev/null
+echo "Deployment verified. Admin: http://$HOST:$ADMIN_PORT/"
