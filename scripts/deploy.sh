@@ -23,7 +23,13 @@ if [ ! -s .packpanel-signing/launcher.pem ]; then
 fi
 chmod 600 .packpanel-signing/launcher.pem
 docker compose build
-docker compose run --rm --no-deps worker node dist/build/runtime-release.js
+# Packing the Windows launcher needs the memory of the worker on a 2 GB machine. Killed halfway, it leaves its lock behind.
+docker compose stop worker
+if ! docker compose run --rm --no-deps worker node dist/build/runtime-release.js; then
+  docker compose start worker
+  echo 'The Windows launcher could not be prepared. If nothing else prepares one, remove launcher-updates/.publish-lock and deploy again.' >&2
+  exit 1
+fi
 if docker compose ps --status running --services | grep -qx api; then
   bash scripts/backup.sh
 fi
