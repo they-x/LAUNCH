@@ -36,6 +36,8 @@ Automatic publishing is optional in **Réglages**. It normally runs about 20 sec
 
 Enable **Launcher**, customize the name, color, images and links, then build and share an installer per target platform. Test the player page in both languages and launch twice, once after an update. Set **Mémoire recommandée** in **Réglages** to choose how much memory the game gets, 4 GB if left empty. It ships with the next release. When a computer has too little memory, the launcher warns the player and lowers the amount, keeping room for the system. Players can set their own amount in the launcher. MineLaunched applies the recommended amount as is.
 
+A large pack can be loaded before the player presses Play. Add `-Dpackpanel.standby.supported=true` to the pack's Java arguments once its game knows how to wait: started with `-Dpackpanel.standby=true`, it must keep its window hidden, write `packpanel.standby.listening` to its log once it reads its standard input, show itself and write `packpanel.standby.shown` when it receives the line `show`, and quit when it receives `stop` or when its input closes.
+
 Installers take the pack's icon, colors and images. Prepare a new installer after changing them. Launchers that are already installed pick up the new icon on their next start.
 
 When LAUNCH itself is updated with a new launcher, it prepares every existing installer again and replaces it, on all packs. Shared installers stay shared. The old one stays available until the new one is ready, and is then deleted.

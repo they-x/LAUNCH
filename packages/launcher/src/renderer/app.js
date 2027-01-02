@@ -13,6 +13,7 @@ const translations = {
     microsoft: 'Connexion Microsoft', stop: 'Arrêter', 
     memoryTitle: 'Mémoire du jeu', memoryDescription: 'Ajoutes-en si le jeu saccade ou se ferme tout seul.',
     megabytes: 'Mo', gigabytes: 'Go', memoryHint: 'Ton ordinateur dispose de {total} Go de mémoire.', memoryRecommended: 'Ce pack recommande {recommended} Go.',
+    standbyTitle: 'Préparer le jeu à l’ouverture du launcher', standbyDescription: 'Il se charge en arrière-plan et s’affiche dès que tu cliques sur Jouer. Il occupe de la mémoire en attendant, et s’arrête seul si tu ne joues pas.',
     memoryReset: 'Laisser le launcher choisir', memoryAdjust: 'Régler la mémoire', memoryAlert: 'Mémoire',
     memoryShort: 'Ce pack recommande {recommended} Go pour le jeu, trop pour ton ordinateur, qui en a {total}. Le jeu utilisera {memory} Go. Ferme tes autres applications avant de jouer.',
     memoryTooHigh: 'Le jeu est réglé sur {memory} Go, trop pour ton ordinateur, qui en a {total}. Il risque de ralentir ou de se fermer. Reste à {safe} Go ou moins.',
@@ -74,6 +75,7 @@ const translations = {
     microsoft: 'Sign in with Microsoft', stop: 'Stop game', 
     memoryTitle: 'Game memory', memoryDescription: 'Add some if the game stutters or closes on its own.',
     megabytes: 'MB', gigabytes: 'GB', memoryHint: 'Your computer has {total} GB of memory.', memoryRecommended: 'This pack recommends {recommended} GB.',
+    standbyTitle: 'Get the game ready when the launcher opens', standbyDescription: 'It loads in the background and appears as soon as you press Play. It uses memory while it waits, and stops by itself if you do not play.',
     memoryReset: 'Let the launcher choose', memoryAdjust: 'Adjust memory', memoryAlert: 'Memory',
     memoryShort: 'This pack recommends {recommended} GB for the game, too much for your computer, which has {total}. The game will use {memory} GB. Close your other apps before playing.',
     memoryTooHigh: 'The game is set to {memory} GB, too much for your computer, which has {total}. It may slow down or close. Stay at {safe} GB or less.',
@@ -296,7 +298,7 @@ function windowState(state) {
   el('maximize-icon').classList.toggle('maximized', maximized);
 }
 api.onWindowState(windowState); api.getWindowState().then(windowState).catch(error => log(error.message));
-const values = () => ({ ramMb: Number(el('ram').value), automaticMemory, customJvmArgs: el('jvm-args').value.trim() });
+const values = () => ({ ramMb: Number(el('ram').value), automaticMemory, customJvmArgs: el('jvm-args').value.trim(), standby: el('standby').checked });
 function setAccent(color) {
   document.documentElement.style.setProperty('--accent', color);
   // Black or white text, whichever reads better on this colour.
@@ -386,6 +388,7 @@ api.onCloudIssue(() => { backupWarning = true; renderCloud(); });
 function chooseMemory() { automaticMemory = false; updateMemory(); }
 el('ram').oninput = chooseMemory;
 el('ram-range').oninput = () => { el('ram').value = el('ram-range').value; chooseMemory(); };
+el('standby').onchange = () => void saveLauncherSettings();
 el('memory-reset').onclick = () => { automaticMemory = true; setMemoryPlan(settings.memory); void saveLauncherSettings(); };
 for (const id of ['ram', 'ram-range', 'jvm-args']) el(id).onchange = () => void saveLauncherSettings();
 el('memory-adjust').onclick = () => { openSettings('memory'); el('ram').focus(); };
@@ -465,10 +468,13 @@ async function preparePack() {
 el('prepare-pack').onclick = () => action(preparePack);
 el('username').value = localStorage.getItem('packpanel_username') || '';
 el('username').onkeydown = event => { if (event.key === 'Enter' && !el('play').disabled) el('play').click(); };
+/** Lets the launcher get the game ready for this player. */
+function expectPlayer() { if (!busy) void api.expectPlayer(el('username').value.trim()).catch(() => { /* The click starts the game as usual. */ }); }
+el('username').onchange = expectPlayer;
 el('microsoft').onclick = () => action(async () => {
   const device = await api.startMicrosoftLogin(); el('device').hidden = false;
   el('device').textContent = t('device', { url: device.verificationUri, code: device.userCode });
-  await api.completeMicrosoftLogin(); microsoftProfile = true; el('device').hidden = true; updateButtons();
+  await api.completeMicrosoftLogin(); microsoftProfile = true; el('device').hidden = true; updateButtons(); expectPlayer();
 });
 el('play').onclick = () => action(async () => {
   if (config.auth.offline && !/^[a-zA-Z0-9_]{3,16}$/.test(el('username').value.trim())) { status('nicknameError', {}, true); return; }
@@ -544,6 +550,7 @@ action(async () => {
     el('logo').src = config.branding.logoUrl;
   }
   if (config.branding.backgroundUrl && /^https?:/.test(config.branding.backgroundUrl)) { el('custom-background').style.backgroundImage = 'url(' + JSON.stringify(config.branding.backgroundUrl) + ')'; el('custom-background').hidden = false; }
+  el('standby').checked = settings.standby; el('standby-card').hidden = !settings.standbyPossible;
   el('ram').value = settings.ramMb; el('ram').max = settings.maximumMemoryMb; el('ram-range').max = settings.maximumMemoryMb; el('jvm-args').value = settings.customJvmArgs;
   el('microsoft').hidden = !config.auth.microsoft; el('username-field').hidden = !config.auth.offline;
   for (const [id, url] of [['discord', config.branding.discordUrl], ['website', config.branding.websiteUrl]]) if (url && /^https?:\/\//.test(url)) { el(id).href = url; el(id).hidden = false; }
@@ -551,7 +558,7 @@ action(async () => {
   await refreshCloud();
   el('logs').textContent = await api.getLastLog();
   updateMemory(); updateButtons();
-  void refreshPack(true);
+  void refreshPack(true).then(expectPlayer);
   void api.checkProgramUpdate().then(setProgramUpdate).catch(() => setProgramUpdate({ state: 'failed' }));
 });
 

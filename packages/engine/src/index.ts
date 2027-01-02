@@ -46,7 +46,11 @@ interface EngineLaunchOptions extends PrepareOptions {
   windowWidth?: number;
   windowHeight?: number;
   beforeLaunch?: () => Promise<void>;
+  /** Starts the game hidden. `show` makes it appear, `discard` ends it. */
+  standby?: boolean;
 }
+
+const RUNNING: EngineProgressEvent = { step: 'running', progress: 100, message: 'Minecraft est en cours d\'exécution.' };
 
 export class MinecraftEngine extends EventEmitter {
   private baseDir: string;
@@ -54,6 +58,7 @@ export class MinecraftEngine extends EventEmitter {
   private java: JavaRuntimeManager;
   private launcher: MinecraftLauncher;
   private preparation: AbortController | null = null;
+  private running: Promise<void> = Promise.resolve();
 
   constructor(config: EngineConfig) {
     super();
@@ -65,6 +70,7 @@ export class MinecraftEngine extends EventEmitter {
     // Bubble launcher events
     this.launcher.on('log', (line) => this.emit('log', line));
     this.launcher.on('crash', (data) => this.emit('crash', data));
+    this.launcher.on('shown', () => this.emit('progress', RUNNING));
     this.launcher.on('exit', (data) => this.emit('exit', data));
     this.launcher.on('error', (err) => this.emit('error', err));
   }
@@ -73,7 +79,8 @@ export class MinecraftEngine extends EventEmitter {
    * Orchestrates the complete preparation and launch of a Minecraft instance.
    */
   async launchInstance(options: EngineLaunchOptions): Promise<void> {
-    await this.runInstance(options, options);
+    this.running = this.runInstance(options, options);
+    await this.running;
   }
 
   async prepareInstance(options: PrepareOptions): Promise<void> {
@@ -182,14 +189,25 @@ export class MinecraftEngine extends EventEmitter {
         : launch.maxMemoryMb || manifest.java?.recommendedMemoryMb || 4096,
       customJvmArgs: [...(manifest.java?.jvmArgs || []), ...(launch.customJvmArgs || [])],
       windowWidth: launch.windowWidth,
-      windowHeight: launch.windowHeight
+      windowHeight: launch.windowHeight,
+      standby: launch.standby
     });
 
-    notify('running', 100, 'Minecraft est en cours d\'exécution.');
+    // A hidden game runs for the player once its window is there.
+    if (!launch.standby) this.emit('progress', RUNNING);
     } catch (error) {
       if (signal.aborted) this.emit('exit', { exitCode: 0 });
       else throw error;
     } finally { if (this.preparation === preparation) this.preparation = null; }
+  }
+
+  show() { this.launcher.show(); }
+
+  /** Ends a hidden game, wherever it is, and returns once its files are free. */
+  async discard(): Promise<void> {
+    this.preparation?.abort();
+    await this.running.catch(() => { /* Its failure no longer matters. */ });
+    await this.launcher.discard();
   }
 
   /**

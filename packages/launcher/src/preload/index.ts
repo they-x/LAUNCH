@@ -10,7 +10,7 @@ import type { PackStatus, PackSummary } from '../main/player-state';
 import type { Shortcut } from '../main/desktop-integration';
 import type { LauncherUpdateState } from '../main/launcher-updater';
 
-interface PlayerSettings { ramMb: number; automaticMemory?: boolean; customJvmArgs: string }
+interface PlayerSettings { ramMb: number; automaticMemory?: boolean; customJvmArgs: string; standby?: boolean }
 
 export interface PackPanelApi {
   platform: string;
@@ -21,7 +21,7 @@ export interface PackPanelApi {
   getWindowState: () => Promise<{ maximized: boolean }>;
   windowControl: (action: 'minimize' | 'maximize' | 'close') => Promise<void>;
   onWindowState: (callback: (state: { maximized: boolean }) => void) => () => void;
-  getSettings: () => Promise<PlayerSettings & { gameDirectory: string; maximumMemoryMb: number; memory: MemoryPlan }>;
+  getSettings: () => Promise<PlayerSettings & { gameDirectory: string; maximumMemoryMb: number; memory: MemoryPlan; standbyPossible: boolean }>;
   saveSettings: (settings: PlayerSettings) => Promise<PlayerSettings>;
   openGameDirectory: () => Promise<void>;
   getConfig: () => Promise<LauncherConfigV2>;
@@ -43,6 +43,8 @@ export interface PackPanelApi {
   getLastLog: () => Promise<string>;
   copyDiagnostics: () => Promise<boolean>;
   copyServerAddress: (value: string) => Promise<void>;
+  /** The player the game will most likely start for. */
+  expectPlayer: (username: string) => Promise<void>;
   loginOffline: (username: string) => Promise<AuthProfile>;
   startMicrosoftLogin: () => Promise<{ userCode: string; verificationUri: string; expiresIn: number }>;
   completeMicrosoftLogin: () => Promise<AuthProfile>;
@@ -97,6 +99,7 @@ const api: PackPanelApi = {
   getLastLog: () => ipcRenderer.invoke('launcher:getLastLog'),
   copyDiagnostics: () => ipcRenderer.invoke('launcher:copyDiagnostics'),
   copyServerAddress: value => ipcRenderer.invoke('launcher:copyServerAddress', value),
+  expectPlayer: username => ipcRenderer.invoke('launcher:expectPlayer', username),
   loginOffline: (username: string) => ipcRenderer.invoke('launcher:loginOffline', username),
   startMicrosoftLogin: () => ipcRenderer.invoke('launcher:startMicrosoftLogin'),
   completeMicrosoftLogin: () => ipcRenderer.invoke('launcher:completeMicrosoftLogin'),

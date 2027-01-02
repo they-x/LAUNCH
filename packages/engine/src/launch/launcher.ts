@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { spawn, ChildProcess } from 'child_process';
 import { EventEmitter } from 'events';
@@ -26,6 +27,15 @@ function latestText(directory: string, name: RegExp, after: number) {
   } catch { return undefined; }
 }
 
+/** A pack whose game can wait hidden carries this argument. */
+export const STANDBY_SUPPORTED = '-Dpackpanel.standby.supported=true';
+/** Written by a hidden game once it reads what it is told. Before that, it can only be ended. */
+const STANDBY_LISTENING = 'packpanel.standby.listening';
+/** Written by a game that waited hidden, once its window is there. */
+const STANDBY_SHOWN = 'packpanel.standby.shown';
+/** Time given to a hidden game to leave on its own. */
+const DISCARD_MS = 10_000;
+
 export interface LaunchOptions {
   javaPath: string;
   gameDir: string;
@@ -40,11 +50,15 @@ export interface LaunchOptions {
   customJvmArgs?: string[];
   windowWidth?: number;
   windowHeight?: number;
+  /** Starts hidden, at a low priority, and waits for `show`. */
+  standby?: boolean;
 }
 
 export class MinecraftLauncher extends EventEmitter {
   private process: ChildProcess | null = null;
   private stopping = false;
+  private shown = false;
+  private listening = false;
 
   /**
    * Builds the complete list of JVM and Game arguments for launching Minecraft
@@ -107,6 +121,8 @@ export class MinecraftLauncher extends EventEmitter {
         jvmArgs.push(customArg);
       }
     }
+
+    if (options.standby) jvmArgs.push('-Dpackpanel.standby=true');
 
     // Full Classpath
     if (!jvmArgs.includes('-cp') && !jvmArgs.includes('-classpath')) jvmArgs.push('-cp', fullClasspath);
@@ -171,11 +187,16 @@ export class MinecraftLauncher extends EventEmitter {
     const startedAt = Date.now();
     const proc = spawn(options.javaPath, fullArgs, {
       cwd: options.gameDir,
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      ...(options.standby ? { windowsHide: true } : {})
     });
+    // A game that has just left can no longer read.
+    proc.stdin?.on('error', () => {});
 
     this.process = proc;
     this.stopping = false;
+    this.listening = false;
+    if (options.standby) { if (this.shown) this.tell('show'); else this.pace(os.constants.priority.PRIORITY_BELOW_NORMAL); }
     const lastLines: string[] = [];
 
     for (const input of [proc.stdout, proc.stderr]) {
@@ -183,6 +204,8 @@ export class MinecraftLauncher extends EventEmitter {
         // Chat is left out: a player could write the words of an error.
         if (!/\[(?:CHAT|WHISPER)\]/i.test(line) && lastLines.push(line) > 400) lastLines.shift();
         this.emit('log', line);
+        if (options.standby && line.includes(STANDBY_LISTENING)) this.listening = true;
+        if (options.standby && line.includes(STANDBY_SHOWN)) this.emit('shown');
       });
     }
 
@@ -210,6 +233,31 @@ export class MinecraftLauncher extends EventEmitter {
     });
 
     return proc;
+  }
+
+  private tell(word: 'show' | 'stop') { this.process?.stdin?.write(`${word}\n`); }
+  private pace(priority: number) {
+    try { if (this.process?.pid) os.setPriority(this.process.pid, priority); }
+    catch { /* A comfort only. */ }
+  }
+
+  /** Shows a game started hidden, now or as soon as it starts. */
+  show() {
+    this.shown = true;
+    this.pace(os.constants.priority.PRIORITY_NORMAL);
+    this.tell('show');
+  }
+
+  /** Stops a game that nobody has seen. Nothing is open in it, so it may be ended if it does not answer. */
+  async discard(): Promise<void> {
+    const game = this.process;
+    if (!game?.pid || game.exitCode !== null || game.signalCode !== null) return;
+    this.stopping = true;
+    const closed = new Promise<void>(resolve => game.once('close', () => resolve()));
+    if (this.listening) this.tell('stop');
+    const timer = setTimeout(() => game.kill('SIGKILL'), this.listening ? DISCARD_MS : 0);
+    await closed;
+    clearTimeout(timer);
   }
 
   async kill(): Promise<void> {

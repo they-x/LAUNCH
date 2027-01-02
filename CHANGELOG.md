@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.6.0 — 2027-01-02
+
+- The launcher can **get the game ready as soon as it opens**. It loads hidden, at a low priority, and **Play** only has to show it: 0.1 s instead of over a minute with a large pack.
+- Only for packs that carry the Java argument `-Dpackpanel.standby.supported=true`, and whose game understands `show` and `stop` on its standard input. Other packs start as before.
+- Windows only, with 16 GB of memory or more, enough of it free, and not on battery. Players can turn it off under **Settings → Memory**.
+- The hidden game leaves before anything touches its files: an update, a repair, a setting, another player name. It also leaves after 15 minutes without use, when memory runs short, and when the launcher closes. If it fails, the click starts the game as usual.
+
 ## 3.5.1 — 2027-01-01
 
 - Fixed: release notes over 2,000 characters made **every launcher refuse the pack** with `PACKPANEL_MANIFEST_UNAVAILABLE`. The panel accepted up to 5,000. It now stops at 2,000, and longer notes already saved are shortened at the end of a line, for launchers already installed too.

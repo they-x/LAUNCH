@@ -3,14 +3,15 @@ import { redactDiagnostics } from '../src/main/player-state';
 const state = vi.hoisted(() => ({ handlers: new Map<string, (...args: any[]) => any>(), launch: vi.fn(), engine: null as any, offline: true, saved: '', presentation: '', installed: '', openPath: vi.fn().mockResolvedValue('') }));
 vi.mock('os', async () => ({ default: { ...await vi.importActual<typeof import('os')>('os'), totalmem: () => 8089 * 1024 * 1024 } }));
 vi.mock('electron', () => ({
-  app: { commandLine: { getSwitchValue: () => '' }, getPath: () => '/temporary-launcher-test', getAppPath: () => '/app', whenReady: () => new Promise(() => {}), on: vi.fn() },
+  app: { commandLine: { getSwitchValue: () => '' }, getPath: () => '/temporary-launcher-test', getAppPath: () => '/app', whenReady: () => new Promise(() => {}), on: vi.fn(), requestSingleInstanceLock: () => true },
+  powerMonitor: { isOnBatteryPower: () => false },
   BrowserWindow: vi.fn(), ipcMain: { handle: (name: string, fn: (...args: any[]) => any) => state.handlers.set(name, fn) }, shell: { openExternal: vi.fn(), openPath: state.openPath }
 }));
 vi.mock('fs', () => ({ default: {
   existsSync: (p: string) => p.endsWith('launcher-config.json'), mkdirSync: vi.fn(),
   writeFileSync: (p: string, contents: string) => {
     if (p.endsWith('launcher-presentation.json.tmp')) state.presentation = contents;
-    else state.saved = contents;
+    else if (p.endsWith('settings.json.tmp')) state.saved = contents;
   }, renameSync: vi.fn(),
   readFileSync: (p: string) => {
     if (p.endsWith('settings.json')) return state.saved;

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, Menu, powerMonitor, shell } from 'electron';
 import { randomUUID } from 'node:crypto';
 import path from 'path';
 import fs from 'fs';
@@ -18,6 +18,7 @@ import { GameMaps, TileRequestSchema } from './game-map';
 import { Integrations } from './integrations';
 import { PackSettingsStore } from './pack-settings';
 import { planMemory } from './memory';
+import { packSupportsStandby, Standby, standbyPossible } from './standby';
 import { packSummarySchema, redactDiagnostics, summarizePack } from './player-state';
 import { downloadLauncherUpgrade, installLauncherUpgrade, installedWindowsRoot, type LauncherUpdateState } from './launcher-updater';
 import { applyIdentity, maintainShortcuts, nameProgram, refreshIcon, setShortcut, settleAppImage, shortcuts, type DesktopIdentity } from './desktop-integration';
@@ -36,7 +37,9 @@ if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
-const engine = new MinecraftEngine({ baseDir: dataDir });
+const newEngine = () => new MinecraftEngine({ baseDir: dataDir });
+/** The one the player sees. A game started ahead brings its own. */
+let engine = newEngine();
 let launchInProgress = false;
 let upgrading = false;
 let configuringBackup = false;
@@ -45,7 +48,7 @@ let preparedUpgrade: Awaited<ReturnType<typeof downloadLauncherUpgrade>>;
 let preparedNativeUpgrade: Awaited<ReturnType<typeof downloadNativeUpgrade>>;
 let updateCheck: Promise<LauncherUpdateState> | undefined;
 const settingsPath = path.join(app.getPath('userData'), 'settings.json');
-const settingsSchema = z.object({ ramMb: z.number().int().min(1024).max(65536), automaticMemory: z.boolean().optional(), customJvmArgs: z.string().max(8192).default('') });
+const settingsSchema = z.object({ ramMb: z.number().int().min(1024).max(65536), automaticMemory: z.boolean().optional(), customJvmArgs: z.string().max(8192).default(''), standby: z.boolean().default(true) });
 const totalMemoryMb = Math.floor(os.totalmem() / 1024 / 1024);
 const maximumMemoryMb = Math.min(65536, Math.max(1024, totalMemoryMb));
 const memoryPlan = (recommendedMb = readInstalledPack()?.recommendedMemoryMb) => planMemory(recommendedMb, totalMemoryMb);
@@ -55,7 +58,7 @@ function readSettings() {
     // Older launchers saved their 4 GB default on every launch, so that amount is not a choice.
     const automaticMemory = settings.automaticMemory ?? settings.ramMb === Math.min(4096, maximumMemoryMb);
     return { ...settings, automaticMemory, ramMb: automaticMemory ? memoryPlan().automaticMb : Math.min(settings.ramMb, maximumMemoryMb) };
-  } catch { return { ramMb: memoryPlan().automaticMb, automaticMemory: true, customJvmArgs: '' }; }
+  } catch { return { ramMb: memoryPlan().automaticMb, automaticMemory: true, customJvmArgs: '', standby: true }; }
 }
 function configuredInstance(config = loadLauncherConfig()) {
   const instance = config.instances.find(instance => instance.isDefault) || config.instances[0];
@@ -164,33 +167,42 @@ function beginPreparation() {
   liveLog = '';
   recordLog(new Date().toISOString());
 }
-engine.on('log', recordLog);
-engine.on('packReady', (manifest: InstanceManifestV2) => {
-  const pack = summarizePack(manifest);
-  try { writePlayerFile('installed.json', JSON.stringify(pack)); }
-  catch (error) { recordLog(String(error)); }
-  mainWindow?.webContents.send('launcher:packReady', pack, memoryPlan(pack.recommendedMemoryMb));
-});
-engine.on('progress', event => {
-  if (event.step === 'launching' && gameSession) gameSession.played = true;
-  mainWindow?.webContents.send('launcher:progress', event);
-});
-engine.on('exit', async () => {
-  await finishGame(0);
-  mainWindow?.webContents.send('launcher:progress', { step: 'stopped', progress: 0, message: 'Minecraft est arrêté.' });
-});
 let crashFile: string | null = null;
-engine.on('crash', async ({ exitCode, crashReport, reportFile, diagnosis }) => {
-  crashFile = reportFile;
-  // The verdict comes last: the panel keeps the end of the log.
-  recordLog(`${crashReport ? `${crashReport}\n` : ''}Minecraft (${exitCode}) ${diagnosis.kind}${diagnosis.mods.length ? ` · ${diagnosis.mods.join(', ')}` : ''} · ${diagnosis.detail}`);
-  const reported = await finishGame(exitCode);
-  if (!mainWindow) return;
-  mainWindow.webContents.send('launcher:crash', { exitCode, ...diagnosis, detail: redactDiagnostics(diagnosis.detail, os.homedir()), hasReport: Boolean(crashFile), reported });
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.show();
-});
-engine.on('error', error => recordLog(error.message));
+/** A game still hidden keeps its messages for itself. */
+function listen(from: MinecraftEngine) {
+  from.on('log', line => { if (from === engine) recordLog(line); });
+  from.on('packReady', (manifest: InstanceManifestV2) => {
+    if (from !== engine) return;
+    const pack = summarizePack(manifest);
+    try { writePlayerFile('installed.json', JSON.stringify(pack)); }
+    catch (error) { recordLog(String(error)); }
+    mainWindow?.webContents.send('launcher:packReady', pack, memoryPlan(pack.recommendedMemoryMb));
+  });
+  from.on('progress', event => {
+    if (from !== engine) return;
+    if (event.step === 'launching' && gameSession) gameSession.played = true;
+    mainWindow?.webContents.send('launcher:progress', event);
+  });
+  from.on('exit', async () => {
+    if (from !== engine) return;
+    await finishGame(0);
+    mainWindow?.webContents.send('launcher:progress', { step: 'stopped', progress: 0, message: 'Minecraft est arrêté.' });
+  });
+  from.on('crash', async ({ exitCode, crashReport, reportFile, diagnosis }) => {
+    if (from !== engine) return;
+    crashFile = reportFile;
+    // The verdict comes last: the panel keeps the end of the log.
+    recordLog(`${crashReport ? `${crashReport}\n` : ''}Minecraft (${exitCode}) ${diagnosis.kind}${diagnosis.mods.length ? ` · ${diagnosis.mods.join(', ')}` : ''} · ${diagnosis.detail}`);
+    const reported = await finishGame(exitCode);
+    if (!mainWindow) return;
+    mainWindow.webContents.send('launcher:crash', { exitCode, ...diagnosis, detail: redactDiagnostics(diagnosis.detail, os.homedir()), hasReport: Boolean(crashFile), reported });
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+  });
+  from.on('error', error => { if (from === engine) recordLog(error.message); });
+  return from;
+}
+listen(engine);
 
 // Embedded or cached launcher configuration
 function loadLauncherConfig(): LauncherConfigV2 {
@@ -255,6 +267,7 @@ function createWindow() {
   const notifyWindowState = () => mainWindow?.webContents.send('launcher:windowState', { maximized: mainWindow.isMaximized() });
   mainWindow.on('maximize', notifyWindowState);
   mainWindow.on('unmaximize', notifyWindowState);
+  mainWindow.on('focus', () => standby.woken());
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -329,15 +342,16 @@ ipcMain.handle('launcher:getConfig', async () => {
       : item)
   };
 });
-ipcMain.handle('launcher:getSettings', async () => ({ ...readSettings(), gameDirectory: instanceDirectory(), maximumMemoryMb, memory: memoryPlan() }));
+ipcMain.handle('launcher:getSettings', async () => ({ ...readSettings(), gameDirectory: instanceDirectory(), maximumMemoryMb, memory: memoryPlan(), standbyPossible: standbyPossible(computer()) }));
 ipcMain.handle('launcher:saveSettings', async (_event: any, settings: unknown) => {
-  const parsed = settingsSchema.parse(settings);
+  const parsed = settingsSchema.parse(settings), before = JSON.stringify(readSettings());
   if (parsed.ramMb > maximumMemoryMb) throw new Error('Allocation mémoire invalide.');
   parseJvmArguments(parsed.customJvmArgs);
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   const temporary = settingsPath + '.tmp';
   fs.writeFileSync(temporary, JSON.stringify(parsed), { mode: 0o600 });
   fs.renameSync(temporary, settingsPath);
+  if (JSON.stringify(readSettings()) !== before && !launchInProgress) { void standby.drop(); standby.schedule(AFTER_CHANGE_MS); }
   return parsed;
 });
 ipcMain.handle('launcher:getShortcuts', () => shortcuts(identity()));
@@ -370,18 +384,20 @@ ipcMain.handle('launcher:setOptionalFile', async (_event, value: unknown) => {
   if (launchInProgress) throw new Error('Une instance est déjà en cours de lancement ou d’exécution.');
   const choice = z.object({ path: z.string().min(1).max(512), enabled: z.boolean() }).parse(value);
   const choices = { ...readOptionalChoices(), [choice.path]: choice.enabled };
-  writePlayerFile('optional-files.json', JSON.stringify(choices));
+  await withoutStandby(() => writePlayerFile('optional-files.json', JSON.stringify(choices)));
 });
 ipcMain.handle('launcher:prepareInstance', async () => {
   const target = configuredInstance();
   beginPreparation();
   try {
+    await standby.drop();
     await engine.prepareInstance({ manifestUrl: target.manifestUrl, gameDir: instanceDirectory(), optionalFiles: readOptionalChoices() });
   } catch (error) {
     recordLog(String(error));
     throw error;
   } finally {
     launchInProgress = false;
+    standby.schedule(3000);
     flushLog();
     if (quitAfterGame && !mainWindow) app.quit();
   }
@@ -407,17 +423,17 @@ ipcMain.handle('launcher:getPackSettings', async () => {
 ipcMain.handle('launcher:setPackSetting', (_event, id: unknown, value: unknown) => {
   // The game writes the same files when it closes, and would undo the change.
   if (launchInProgress) throw new Error('Une instance est déjà en cours de lancement ou d’exécution.');
-  packSettings().set(z.string().max(64).parse(id), z.string().max(400).parse(value));
+  return withoutStandby(() => packSettings().set(z.string().max(64).parse(id), z.string().max(400).parse(value)));
 });
 ipcMain.handle('launcher:repairPackSettings', () => {
   if (launchInProgress) throw new Error('Une instance est déjà en cours de lancement ou d’exécution.');
-  packSettings().repair();
+  return withoutStandby(() => packSettings().repair());
 });
 ipcMain.handle('launcher:getCloudSettings', () => playerCloud().settings());
 ipcMain.handle('launcher:configureBackup', async (_event, value: unknown) => {
   if (launchInProgress || configuringBackup) throw new Error('Fermez Minecraft avant de modifier la sauvegarde.');
   configuringBackup = true;
-  try { await playerCloud().configureBackup(z.string().max(100).optional().parse(value)); }
+  try { await withoutStandby(() => playerCloud().configureBackup(z.string().max(100).optional().parse(value))); }
   finally { configuringBackup = false; }
 });
 ipcMain.handle('launcher:copyBackupKey', () => {
@@ -476,6 +492,65 @@ ipcMain.handle('launcher:completeMicrosoftLogin', async () => {
   return profile;
 });
 
+/** How the game starts with the current settings, now or ahead of the click. */
+function launchOptions(profile: AuthProfile) {
+  const settings = readSettings();
+  return {
+    manifestUrl: configuredInstance().manifestUrl,
+    gameDir: instanceDirectory(),
+    profile,
+    optionalFiles: readOptionalChoices(),
+    // The release about to start may recommend another amount than the one shown.
+    maxMemoryMb: settings.automaticMemory ? (recommendedMb?: number) => planMemory(recommendedMb, totalMemoryMb).automaticMb : settings.ramMb,
+    customJvmArgs: [...parseJvmArguments(settings.customJvmArgs), ...integrationArguments()]
+  };
+}
+const launchKey = (profile: AuthProfile) => JSON.stringify([launchOptions(profile), readSettings().ramMb]);
+const prepareOptions = () => playerCloud().prepareOptions(instanceDirectory()).catch(() => { reportCloudIssue(); return undefined; });
+
+/** The player the launcher will start the game for, as far as it knows before the click. */
+let expectedPlayer = '';
+function expectedProfile() {
+  if (!loadLauncherConfig().auth.offline) return currentProfile;
+  return /^[a-zA-Z0-9_]{3,16}$/.test(expectedPlayer) ? createOfflineProfile(expectedPlayer) : null;
+}
+const computer = () => ({ platform: process.platform, totalMb: totalMemoryMb, freeMb: Math.floor(os.freemem() / 1024 / 1024), onBattery: powerMonitor.isOnBatteryPower() });
+const standby = new Standby({
+  engine: () => listen(newEngine()),
+  computer,
+  failed: log => { try { writePlayerFile('standby.log', redactDiagnostics(log.join('\n'), os.homedir())); } catch { /* Only a trace. */ } },
+  plan: async () => {
+    const profile = expectedProfile(), idle = () => !launchInProgress && !upgrading && !configuringBackup;
+    if (!profile || !idle() || !readSettings().standby || !standbyPossible(computer())) return undefined;
+    // Two launchers share the same game folder: only the first one may hold a game.
+    if (!app.requestSingleInstanceLock()) return undefined;
+    const manifest = await InstanceSynchronizer.fetchManifest(configuredInstance().manifestUrl, AbortSignal.timeout(8000));
+    // A new release is downloaded when the player asks for it, in plain sight.
+    if (!idle() || !packSupportsStandby(manifest) || readInstalledPack()?.updatedAt !== manifest.updatedAt) return undefined;
+    const options = launchOptions(profile);
+    return {
+      key: launchKey(profile), manifest,
+      heapMb: typeof options.maxMemoryMb === 'function' ? options.maxMemoryMb(manifest.java?.recommendedMemoryMb) : options.maxMemoryMb,
+      start: (from, game) => from.launchInstance({ ...options, standby: true, beforeLaunch: async () => { game.saveOptions = await prepareOptions(); } })
+    };
+  }
+});
+app.on('second-instance', () => void standby.drop());
+/** Long enough for a player going through the settings, who would otherwise start a game at each change. */
+const AFTER_CHANGE_MS = 20_000;
+/** The hidden game holds the files of the pack: it leaves before anything touches them. */
+async function withoutStandby<T>(change: () => T | Promise<T>): Promise<T> {
+  await standby.drop();
+  try { return await change(); }
+  finally { standby.schedule(AFTER_CHANGE_MS); }
+}
+ipcMain.handle('launcher:expectPlayer', (_event, name: unknown) => {
+  const player = z.string().max(64).parse(name);
+  const known = player === expectedPlayer && standby.waiting;
+  expectedPlayer = player;
+  if (!known && !launchInProgress) { void standby.drop(); standby.schedule(2000); }
+});
+
 ipcMain.handle('launcher:launchInstance', async (_event: any, options: {
   instanceId?: string;
   ramMb?: number;
@@ -493,33 +568,33 @@ ipcMain.handle('launcher:launchInstance', async (_event: any, options: {
   if (!/^[a-z0-9_-]+$/.test(targetInstance.slug)) throw new Error('Identifiant d’instance invalide.');
   if (options.ramMb !== undefined && (!Number.isInteger(options.ramMb) || options.ramMb < 1024 || options.ramMb > maximumMemoryMb)) throw new Error('Allocation mémoire invalide.');
 
-  const instanceGameDir = path.join(dataDir, 'instances', targetInstance.slug);
-  if (!fs.existsSync(instanceGameDir)) {
-    fs.mkdirSync(instanceGameDir, { recursive: true });
-  }
+  fs.mkdirSync(instanceDirectory(), { recursive: true });
 
-  const settings = readSettings();
   beginPreparation();
   const session: NonNullable<typeof gameSession> = {
     id: randomUUID(), player: currentProfile.name, token: currentProfile.accessToken
   };
   gameSession = session;
-  try { await engine.launchInstance({
-    manifestUrl: targetInstance.manifestUrl,
-    gameDir: instanceGameDir,
-    profile: currentProfile,
-    customJavaPath: options.customJavaPath,
-    optionalFiles: readOptionalChoices(),
-    // The release about to start may recommend another amount than the one shown.
-    maxMemoryMb: options.ramMb || (settings.automaticMemory ? recommendedMb => planMemory(recommendedMb, totalMemoryMb).automaticMb : settings.ramMb),
-    customJvmArgs: [...parseJvmArguments(settings.customJvmArgs), ...integrationArguments()],
-    beforeLaunch: async () => {
-      session.saveOptions = await playerCloud().prepareOptions(instanceGameDir).catch(() => {
-        reportCloudIssue();
-        return undefined;
-      });
+  try {
+    const ready = options.ramMb || options.customJavaPath ? (await standby.drop(), undefined)
+      : await standby.take(launchKey(currentProfile), () => InstanceSynchronizer.fetchManifest(targetInstance.manifestUrl, AbortSignal.timeout(4000)));
+    if (ready) {
+      engine = ready.engine;
+      for (const line of ready.log) recordLog(line);
+      session.played = ready.launched;
+      session.saveOptions = async () => ready.saveOptions?.();
+      engine.show();
+      if (ready.progress) mainWindow?.webContents.send('launcher:progress', ready.progress);
+      await ready.starting;
+      return;
     }
-  }); } catch (error) {
+    await engine.launchInstance({
+      ...launchOptions(currentProfile),
+      ...(options.customJavaPath ? { customJavaPath: options.customJavaPath } : {}),
+      ...(options.ramMb ? { maxMemoryMb: options.ramMb } : {}),
+      beforeLaunch: async () => { session.saveOptions = await prepareOptions(); }
+    });
+  } catch (error) {
     recordLog(String(error));
     await finishGame(-1);
     throw error;
@@ -555,6 +630,7 @@ ipcMain.handle('launcher:applyProgramUpdate', async () => {
   if (launchInProgress || upgrading || (!preparedUpgrade && !preparedNativeUpgrade)) throw new Error('Fermez Minecraft avant de mettre à jour le launcher.');
   upgrading = true;
   try {
+    await standby.drop();
     const userData = customUserData ? app.getPath('userData') : '';
     if (preparedNativeUpgrade) {
       await installNativeUpgrade(preparedNativeUpgrade, playerDirectory(), userData);
@@ -600,5 +676,7 @@ app.on('window-all-closed', () => {
 });
 app.on('before-quit', event => {
   if (launchInProgress) event.preventDefault();
+  // A hidden game also leaves by itself once the launcher is gone.
+  else void standby.drop();
   flushLog();
 });
